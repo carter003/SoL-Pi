@@ -17,6 +17,7 @@ import {
   observationPath,
   placeholderFor,
   readRecallChunk,
+  type Observation,
 } from "../upstream/sol-pi/observation-pack/observation.ts";
 import { detectTruncation, resolveArtifactContent } from "./artifact-source.ts";
 import { searchArchive } from "./observation-search.ts";
@@ -62,6 +63,54 @@ async function checkArchiveDirectories(root: string): Promise<void> {
 
 /** Provider-only projection; this never owns or edits session history. */
 export class ObservationPack {
+  private readonly cache = new Map<string, { parts: string[]; observation: Observation; placeholder: string; bytes: number }>();
+  private cacheRoot?: string;
+  private cacheBytes = 0;
+  private cacheHits = 0;
+  constructor(private readonly limits = { maxEntries: 128, maxBytes: 4 * 1024 * 1024 }) {}
+
+  clear(): void {
+    this.cache.clear();
+    this.cacheBytes = 0;
+    this.cacheRoot = undefined;
+    this.cacheHits = 0;
+  }
+
+  /** Bounded, content-free diagnostics for regression checks and local benchmarks. */
+  cacheStats() { return { entries: this.cache.size, retainedBytes: this.cacheBytes, hits: this.cacheHits }; }
+
+  private forget(key: string): void {
+    const old = this.cache.get(key);
+    if (old) this.cacheBytes -= old.bytes;
+    this.cache.delete(key);
+  }
+
+  private prepare(message: Parameters<typeof createObservation>[0], root: string) {
+    if (this.cacheRoot !== root) { this.clear(); this.cacheRoot = root; }
+    const key = JSON.stringify([message.toolName, message.toolCallId]);
+    const parts = message.content.map(block => block.type === "text" ? block.text : "");
+    const cached = this.cache.get(key);
+    if (cached && cached.parts.length === parts.length && cached.parts.every((part, index) => part === parts[index])) {
+      this.cache.delete(key); this.cache.set(key, cached);
+      this.cacheHits++;
+      return cached;
+    }
+    this.forget(key);
+    const observation = createObservation(message, root);
+    if (!observation) return undefined;
+    const placeholder = placeholderFor(observation);
+    // Conservatively count both input strings and the joined text in UTF-16 bytes.
+    const bytes = 2 * (key.length + observation.text.length + placeholder.length + parts.reduce((sum, part) => sum + part.length, 0));
+    const entry = { parts, observation, placeholder, bytes };
+    if (this.limits.maxEntries > 0 && bytes <= this.limits.maxBytes) {
+      while (this.cache.size >= this.limits.maxEntries || this.cacheBytes + bytes > this.limits.maxBytes) {
+        this.forget(this.cache.keys().next().value!);
+      }
+      this.cache.set(key, entry); this.cacheBytes += bytes;
+    }
+    return entry;
+  }
+
   async search(root: string, id: string, query: string, offset = 0, signal?: AbortSignal) {
     signal?.throwIfAborted();
     if (typeof id !== "string" || !isObservationId(id)) throw new Error("Invalid observation id");
@@ -104,11 +153,12 @@ export class ObservationPack {
           if (!full) throw new Error(`OMP artifact ${truncation.artifactId} is unavailable or incomplete`);
           source = { ...message, content: [{ type: "text", text: full }] };
         }
-        const observation = createObservation(source, root);
-        if (!observation) continue;
+        const prepared = this.prepare(source, root);
+        if (!prepared) continue;
         await checkArchiveDirectories(root);
-        await ensureStored(observation);
-        projected[index] = { ...message, content: [{ type: "text", text: placeholderFor(observation) }] };
+        // Cache only computation. Always verify the full on-disk bytes before reuse.
+        await ensureStored(prepared.observation);
+        projected[index] = { ...message, content: [{ type: "text", text: prepared.placeholder }] };
       } catch (error) {
         const reason = error instanceof Error ? error.message : "unknown archive error";
         warn(`[sol-omp] observation packing failed; original retained: ${reason}`);
@@ -152,6 +202,9 @@ export function registerObservationPack(api: ExtensionAPI, enabled: boolean, red
 }): void {
   const pack = new ObservationPack();
   const warnedFailures = new Set<string>();
+  const clear = () => { pack.clear(); warnedFailures.clear(); };
+  api.on("session_switch", clear);
+  api.on("session_shutdown", clear);
   const { Type } = api.typebox;
   api.registerTool({
     name: "obs_recall",
@@ -202,6 +255,7 @@ export function registerObservationPack(api: ExtensionAPI, enabled: boolean, red
     const messages = reduced?.messages ?? event.messages;
     const warn = (message: string) => {
       if (warnedFailures.has(message)) return;
+      if (warnedFailures.size >= 128) warnedFailures.delete(warnedFailures.values().next().value!);
       warnedFailures.add(message);
       if (ctx.hasUI && typeof ctx.ui?.notify === "function") {
         ctx.ui.notify(message, "warning");

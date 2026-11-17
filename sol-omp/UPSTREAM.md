@@ -129,3 +129,17 @@ observe 仅同步收集，不执行 Artifact I/O；完整源恢复统一进入 s
 OMP 和共享分页器在模型猜测字节偏移时自动向前对齐，保留整个字符，避免反复报错。OMP 头部及 details 区分实际与请求位置；共享该分页器的 CLI 同步显示实际 offset 和 requested_offset。省略 offset 仍从 0 开始，分页硬上限不变。原版 Pi、OMP core 和 node_modules 均未修改。测试覆盖所有 2/3/4 字节字符内部位置、3800 偏移、多页完整恢复、页长、EOF 和空文件。
 
 验证：`bun run typecheck` PASS；`bun test` 92 PASS / 0 FAIL；`bun run smoke` PASS（OMP 18.2.5 / Bun 1.3.14，ObservationPack 开/关真实加载与正常退出）。本次真实模型 E2E 为 NOT_RUN。
+
+## 2026-11-17 升级与性能优化
+
+来源基线仍为 NVIDIA `219568034fa54ed121ede80961655e33dfb9d0e3`，根目录 `src/sol-pi` 未改变。
+OMP 固定到 `18.22.0`（`3e8cff3b7ce19a805c11a26a6dd1703066435851`），Pi 开发依赖保持 1.5.0，Vitest 修复到 4.1.12。
+
+- `observation.ts`：用 indexOf 计行；receipt 标记保持整行匹配；首尾摘录只扫描预算内的完整行，保留原有 1024 字节和 UTF-8 语义。
+- `observation-pack.ts`：最多 128 项/4 MiB 的元数据与占位缓存，按精确内容和当前 root 失效；每次投影仍执行全量归档 hash 校验。告警去重集合限制为 128 项。
+- `evidence-preserving-reducer.ts`：最多 4 个会话，每会话 2048 个候选身份/4 MiB 文本；失败或上下文移除时释放正文，保留去重标记；上限饱和时安全回退。切换/退出释放状态并协作取消在途请求，保留磁盘证据。
+- `user-install.ts`：只合并同步 Hook，不再改写全局输出预算和指令，避免重现已记录的上下文膨胀问题。本轮未运行用户级安装。
+- 烟测版本从精确 manifest 读取；新增独立进程 Hook 合约烟测和无模型本地 benchmark。真实 Codex 宿主 E2E 与模型成本/质量对照保持 NOT_RUN。
+
+当前文件 hash、锁文件 hash、运行命令和边界见 `upstream.lock.json` 的 `optimization20261117` 及
+[优化报告](docs/optimization-2026-11-17.md)。上文历史结果不重写为当前结果。

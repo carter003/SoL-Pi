@@ -67,6 +67,10 @@ jobs:
         run: |
           set -o pipefail
           bun run smoke 2>&1 | tee smoke-results/smoke.log
+      - name: Codex adapter subprocess contract (no model, not host E2E)
+        run: |
+          set -o pipefail
+          bun run smoke:codex-process 2>&1 | tee smoke-results/codex-process.log
       - name: Retain diagnostics and generated dependency lock
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,7 +88,7 @@ jobs:
           script: |
             const fs = require('node:fs');
             const marker = '<!-- sol-omp-verification -->';
-            const files = ['bun-version.log', 'install.log', 'audit.log', 'typecheck.log', 'tests.log', 'smoke.log'];
+            const files = ['bun-version.log', 'install.log', 'audit.log', 'typecheck.log', 'tests.log', 'smoke.log', 'codex-process.log'];
             const sections = files.map(name => {
               const path = `sol-omp/smoke-results/${name}`;
               if (!fs.existsSync(path)) return `### ${name}\nNOT_RUN`;

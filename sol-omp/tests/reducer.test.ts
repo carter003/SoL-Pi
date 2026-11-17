@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { ToolResultEvent } from "@oh-my-pi/pi-coding-agent";
 import { DEFAULT_CONFIG, parseConfig } from "../src/config.ts";
-import { EvidencePreservingReducer, registerEvidencePreservingReducer, resultFailed } from "../src/omp/evidence-preserving-reducer.ts";
+import { EvidencePreservingReducer, registerEvidencePreservingReducer, resultFailed,
+  REDUCER_MAX_SESSIONS, REDUCER_MAX_CANDIDATES, REDUCER_MAX_RETAINED_BYTES } from "../src/omp/evidence-preserving-reducer.ts";
 import { ObservationPack, runtimeRoot } from "../src/omp/observation-pack.ts";
 import type { callReducer } from "../src/omp/reducer-provider.ts";
 import { archiveBody } from "../src/upstream/sol-pi/evidence-preserving-reducer/archive.ts";
@@ -16,6 +17,69 @@ const config = { ...DEFAULT_CONFIG, evidencePreservingReducer: true, evidencePre
 const body = "PASS synthetic check\n".repeat(900) + "WARNING integration checks NOT RUN\n";
 const signal = () => new AbortController().signal;
 const quiet = () => {};
+
+test("reducer bounds retained text, candidate tombstones and session count", async t => {
+  const directory = await temporary(t);
+  const reducer = new EvidencePreservingReducer(config, valid, quiet);
+  const root = runtimeRoot(sessionContext(directory));
+  const large = "PASS line\n".repeat(25000);
+  for (let index = 0; index < 30; index++) reducer.observe(event(large, `large-${index}`), root);
+  assert.ok(reducer.memoryStats().retainedBytes <= REDUCER_MAX_RETAINED_BYTES);
+  for (let index = 0; index < REDUCER_MAX_CANDIDATES + 5; index++) reducer.observe(event(body, `small-${index}`), root);
+  assert.equal(reducer.memoryStats().candidates, REDUCER_MAX_CANDIDATES);
+  for (let index = 0; index < REDUCER_MAX_SESSIONS + 5; index++) reducer.observe(event(), runtimeRoot(sessionContext(directory, `session-${index}`)));
+  assert.equal(reducer.memoryStats().sessions, REDUCER_MAX_SESSIONS);
+  assert.ok(reducer.memoryStats().retainedBytes <= REDUCER_MAX_RETAINED_BYTES * REDUCER_MAX_SESSIONS);
+  reducer.clear();
+  assert.deepEqual(reducer.memoryStats(), { sessions: 0, candidates: 0, retainedBytes: 0 });
+});
+
+test("failed reduction releases text but retains the no-retry tombstone", async t => {
+  const ctx = sessionContext(await temporary(t)); const root = runtimeRoot(ctx);
+  let calls = 0;
+  const reducer = new EvidencePreservingReducer(config, async () => { calls++; throw new Error("synthetic rejection"); }, quiet);
+  const message = toolMessage(body, { toolName: "bash", toolCallId: "call-a" });
+  reducer.observe(event(), root);
+  await reducer.settle([message], ctx, signal());
+  assert.equal(reducer.memoryStats().retainedBytes, 0);
+  reducer.observe(event(), root);
+  await reducer.settle([message], ctx, signal());
+  assert.equal(calls, 1);
+  assert.equal((await reducer.project([message], root)).messages[0], message);
+});
+
+test("compacted observations release reducer payloads without deleting evidence or retrying", async t => {
+  const ctx = sessionContext(await temporary(t)); const root = runtimeRoot(ctx);
+  let calls = 0;
+  const reducer = new EvidencePreservingReducer(config, async (...args) => { calls++; return valid(...args); }, quiet);
+  const message = toolMessage(body, { toolName: "bash", toolCallId: "call-a" });
+  reducer.observe(event(), root);
+  await reducer.settle([message], ctx, signal());
+  assert.ok(reducer.memoryStats().retainedBytes > 0);
+  const archive = await archiveBody(loadReducerConfig(root).storeRoot, body);
+  await reducer.settle([], ctx, signal());
+  assert.equal(reducer.memoryStats().retainedBytes, 0);
+  assert.equal(await readFile(archive.path, "utf8"), body);
+  reducer.observe(event(), root);
+  await reducer.settle([message], ctx, signal());
+  assert.equal(calls, 1);
+  assert.equal((await reducer.project([message], root)).messages[0], message);
+});
+
+test("session cleanup cancels in-flight reduction and discards late receipts", async t => {
+  const ctx = sessionContext(await temporary(t)); const root = runtimeRoot(ctx);
+  let entered!: () => void; const started = new Promise<void>(resolve => { entered = resolve; });
+  const reducer = new EvidencePreservingReducer(config, async (...args) => {
+    entered(); await new Promise<void>(resolve => args[6].addEventListener("abort", () => resolve(), { once: true }));
+    return valid(...args);
+  }, quiet);
+  const message = toolMessage(body, { toolName: "bash", toolCallId: "call-a" });
+  reducer.observe(event(), root);
+  const pending = reducer.settle([message], ctx, signal());
+  await started; reducer.clear(); await pending;
+  assert.deepEqual(reducer.memoryStats(), { sessions: 0, candidates: 0, retainedBytes: 0 });
+  assert.equal((await reducer.project([message], root)).messages[0], message);
+});
 
 test("structured OMP result state outranks status-like text", () => {
   const content = [{ type: "text" as const, text: "Command exited with code 7\nprocess.exitCode = 1" }];

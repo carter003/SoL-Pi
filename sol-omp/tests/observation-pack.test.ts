@@ -15,6 +15,77 @@ import {
 import { fakeApi, LARGE_TEXT, sessionContext, temporary, toolMessage, toolText } from "./helpers.ts";
 
 const quiet = () => {};
+
+test("bounded metadata cache accepts cloned messages and preserves changed content and status", async t => {
+  const root = join(await temporary(t), "cache");
+  const pack = new ObservationPack({ maxEntries: 2, maxBytes: 1024 * 1024 });
+  const message = toolMessage();
+  const first = await pack.project([message], root);
+  const clone = structuredClone(message);
+  if (clone.role === "toolResult") clone.isError = true;
+  const second = await pack.project([clone], root);
+  assert.equal(toolText(second[0]!), toolText(first[0]!));
+  assert.equal((second[0] as any).isError, true);
+  assert.equal(pack.cacheStats().hits, 1);
+  const changed = toolMessage(LARGE_TEXT + "new evidence\n");
+  assert.notEqual(toolText((await pack.project([changed], root))[0]!), toolText(first[0]!));
+  for (let index = 0; index < 5; index++) await pack.project([toolMessage(LARGE_TEXT, { toolCallId: `cache-${index}` })], root);
+  assert.equal(pack.cacheStats().entries, 2);
+  assert.ok(pack.cacheStats().retainedBytes <= 1024 * 1024);
+  pack.clear();
+  assert.deepEqual(pack.cacheStats(), { entries: 0, retainedBytes: 0, hits: 0 });
+  const recovered = await pack.recall(root, observation(message, root).id);
+  assert.ok(recovered.details.bytes > 0, "clearing memory must not remove evidence");
+});
+
+test("warm metadata cache still detects same-sized corruption and repairs deleted archives", async t => {
+  const root = join(await temporary(t), "cache-integrity");
+  const message = toolMessage(); const pack = new ObservationPack();
+  await pack.project([message], root);
+  const item = observation(message, root);
+  const damaged = Buffer.from(item.text); damaged[10] = damaged[10]! ^ 1;
+  await writeFile(item.filePath, damaged);
+  assert.equal(toolText((await pack.project([structuredClone(message)], root, quiet))[0]!), LARGE_TEXT);
+  assert.equal(toolText((await pack.project([message], root, quiet))[0]!), LARGE_TEXT);
+  await unlink(item.filePath);
+  assert.notEqual((await pack.project([message], root))[0], message);
+  assert.equal(await readFile(item.filePath, "utf8"), LARGE_TEXT);
+});
+
+test("cache byte budget and session changes release retained payloads", async t => {
+  const root = await temporary(t);
+  const tiny = new ObservationPack({ maxEntries: 4, maxBytes: 100 });
+  const message = toolMessage();
+  assert.notEqual((await tiny.project([message], join(root, "a")))[0], message);
+  assert.equal(tiny.cacheStats().entries, 0);
+  const pack = new ObservationPack();
+  await pack.project([message], join(root, "a"));
+  await pack.project([toolMessage(LARGE_TEXT, { toolCallId: "second" })], join(root, "b"));
+  assert.equal(pack.cacheStats().entries, 1);
+  assert.equal(pack.cacheStats().hits, 0);
+});
+
+test("bounded line excerpts preserve the original whole-line byte contract", () => {
+  // Reference the pre-optimization contract, including trailing LF and long lines.
+  function excerpt(text: string, fromEnd: boolean) {
+    const lines = text.split(/(?<=\n)/); const chosen: string[] = []; let bytes = 0;
+    for (const line of fromEnd ? lines.reverse() : lines) {
+      const size = Buffer.byteLength(line);
+      if (bytes + size > 512) break;
+      bytes += size; if (fromEnd) chosen.unshift(line); else chosen.push(line);
+    }
+    return chosen.join("");
+  }
+  for (const edge of ["", "\n", "\n\n", "中🙂\r\n", "x".repeat(512), "x".repeat(513), "🙂".repeat(128) + "\n", "a\n".repeat(300)]) {
+    for (const suffix of [edge, edge + "\n"]) {
+      const text = edge + "\n" + "middle\n".repeat(2000) + suffix;
+      const item = observation(toolMessage(text), "/tmp/excerpt-contract");
+      const rendered = placeholderFor(item);
+      assert.ok(rendered.includes(`[first complete lines, up to 512 bytes]\n${excerpt(text, false)}\n[middle omitted; last complete lines, up to 512 bytes]\n${excerpt(text, true)}\n[`));
+      assert.equal(countLines(text), text.split("\n").length - (text.endsWith("\n") ? 1 : 0));
+    }
+  }
+});
 function observation(message: AgentMessage, root: string) {
   assert.equal(isPureTextResult(message), true);
   if (!isPureTextResult(message)) throw new Error("invalid fixture");

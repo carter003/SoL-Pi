@@ -1,0 +1,268 @@
+{
+  "recordedAt": "2026-11-17",
+  "startingCommit": "1d243a4e9f2906ee7ee43bc03e8141efb2c9c1da",
+  "branch": "main",
+  "scope": "local checkout optimization; no global installation, user configuration change, commit or push",
+  "environment": {
+    "node": "v24.22.2",
+    "npm": "11.19.1",
+    "bun": "1.4.4",
+    "pi": "1.5.0",
+    "omp": "18.22.0",
+    "codexVersionPreflight": "codex-cli 0.169.0"
+  },
+  "source": {
+    "nvidiaCommit": "219568034fa54ed121ede80961655e33dfb9d0e3",
+    "ompCommit": "3e8cff3b7ce19a805c11a26a6dd1703066435851",
+    "baselineRuntimeFilesVerified": 20
+  },
+  "checks": [
+    {
+      "scope": "root-final",
+      "command": [
+        "npm",
+        "run",
+        "check"
+      ],
+      "exit": 0,
+      "seconds": 26.98,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/root-final-0.log"
+    },
+    {
+      "scope": "root-final",
+      "command": [
+        "npm",
+        "audit",
+        "--audit-level=high"
+      ],
+      "exit": 0,
+      "seconds": 0.85,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/root-final-1.log"
+    },
+    {
+      "scope": "root-final",
+      "command": [
+        "node",
+        "scripts/check-pi-compat.mjs",
+        "--strict"
+      ],
+      "exit": 0,
+      "seconds": 1.21,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/root-final-2.log"
+    },
+    {
+      "scope": "root-final",
+      "command": [
+        "npx",
+        "--no-install",
+        "vitest",
+        "run",
+        "tests/all-mechanisms.test.ts"
+      ],
+      "exit": 0,
+      "seconds": 1.61,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/root-final-3.log"
+    },
+    {
+      "scope": "root-final",
+      "command": [
+        "python3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "examples/sol-pi-skill/tests",
+        "-v"
+      ],
+      "exit": 0,
+      "seconds": 0.27,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/root-final-4.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "install",
+        "--frozen-lockfile",
+        "--ignore-scripts"
+      ],
+      "exit": 0,
+      "seconds": 0.01,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-0.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "audit",
+        "--audit-level=high"
+      ],
+      "exit": 0,
+      "seconds": 0.6,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-1.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "run",
+        "typecheck"
+      ],
+      "exit": 0,
+      "seconds": 3.32,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-2.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "test"
+      ],
+      "exit": 0,
+      "seconds": 1.56,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-3.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "run",
+        "smoke"
+      ],
+      "exit": 0,
+      "seconds": 9.49,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-4.log"
+    },
+    {
+      "scope": "omp-final",
+      "command": [
+        "bun",
+        "run",
+        "smoke:codex-process"
+      ],
+      "exit": 0,
+      "seconds": 0.28,
+      "log": "/tmp/sol-omp-optimize-20261117-hgbg2fmi/omp-final-5.log"
+    }
+  ],
+  "rootTests": 268,
+  "adapterTests": 112,
+  "skillExampleTests": 15,
+  "rootAudit": "0 vulnerabilities",
+  "ompAudit": "0 vulnerabilities",
+  "codexProcessSmoke": {
+    "status": "PASS",
+    "scope": "adapter-subprocess-contract",
+    "codexVersion": "codex-cli 0.169.0",
+    "sourceBytes": 13983,
+    "receiptBytes": 1014,
+    "exactRecall": "PASS",
+    "projectIsolation": "PASS",
+    "structuredStatus": "PASS",
+    "failOpen": "PASS",
+    "hostHookE2E": "NOT_RUN",
+    "modelE2E": "NOT_RUN",
+    "userConfigurationChanged": false
+  },
+  "benchmark": {
+    "schema": "sol-omp-local-benchmark/1",
+    "scope": "synthetic-repeated-projection",
+    "messages": 6,
+    "sourceBytesEach": 80000,
+    "passesPerSample": 20,
+    "samples": 5,
+    "identicalProjection": "PASS",
+    "fullArchiveVerification": true,
+    "modelCalls": 0,
+    "costComparison": "NOT_RUN",
+    "results": [
+      {
+        "name": "baseline",
+        "samplesMs": [
+          305.908277,
+          287.8899630000001,
+          290.384642,
+          283.76395300000013,
+          308.69535199999973
+        ],
+        "medianMs": 290.384642,
+        "cache": null
+      },
+      {
+        "name": "optimized-cache-disabled",
+        "samplesMs": [
+          220.69983100000007,
+          206.32434200000012,
+          208.63344199999983,
+          199.68825400000014,
+          201.97376699999995
+        ],
+        "medianMs": 206.32434200000012,
+        "cache": {
+          "entries": 0,
+          "retainedBytes": 0,
+          "hits": 0
+        }
+      },
+      {
+        "name": "optimized",
+        "samplesMs": [
+          184.16807300000005,
+          184.57052799999997,
+          193.5281799999998,
+          185.0229629999999,
+          188.05192699999998
+        ],
+        "medianMs": 185.0229629999999,
+        "cache": {
+          "entries": 6,
+          "retainedBytes": 1707252,
+          "hits": 600
+        }
+      }
+    ]
+  },
+  "localProjectionMedianReductionPercent": 36.283488780374306,
+  "notRun": [
+    "Codex host PostToolUse replacement E2E",
+    "real-model EPR/task-quality/net-cost comparison",
+    "remote CI"
+  ],
+  "intermediateFailures": [
+    {
+      "command": "bun run typecheck",
+      "exit": 2,
+      "reason": "New test accessed content on the un-narrowed AgentMessage union (TS2339). Corrected assertion; final typecheck and tests passed."
+    },
+    {
+      "operation": "apply_patch",
+      "reason": "Patch rejected because delete/add targeted the same test file in one patch; no changes applied. Files re-read and edit corrected."
+    }
+  ],
+  "runtimeSha256": {
+    "src/codex/cli.ts": "f80b4c721d1adf73c0711f2571788e2960b8a934f0b7a055b42501c9838a06e2",
+    "src/codex/evidence-reducer.ts": "2a1464fa279d6c1a2f6a780e3af1246dbc5c233da88c15938a4690bfaab1099b",
+    "src/codex/observation-store.ts": "bd76236ce8f30c729fba6ab5ec42f4ef745fadf49ae5c71d6326b86072e5a405",
+    "src/codex/post-tool-use.ts": "46979075056ac026bd0a089573571732413e95f53dc2591139a9528b8d93417d",
+    "src/codex/user-install.ts": "18959fbbacdc51dfab735537856abc1e51a248fbc58a52441edc915cfff5ee58",
+    "src/config.ts": "918af4a9ac011f3d626f979d2413a943bcfd20792ddb057f6cbaa36a5725fb47",
+    "src/index.ts": "cea84ae445fcae44a82124561069e9c263565af88de68f2801d75086008ab5e7",
+    "src/omp/action-fusion.ts": "aed5757f686e9156cd46b61e474951caac782631d982ee20c37809f0fdf633db",
+    "src/omp/artifact-source.ts": "42aca69d024bdf89c56ff478d2a8db8a279d7113c29f60ddb1e7367d94d51fa8",
+    "src/omp/evidence-preserving-reducer.ts": "9bb63b312a52db4c563e3288631051f8776aee17090de7e33c9e89ffef6fc718",
+    "src/omp/observation-pack.ts": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
+    "src/omp/observation-search.ts": "3a1c60cbdea12129bea34e1a51cafc2ea2de54e1a3159f2843005b023ec84ed3",
+    "src/omp/reducer-provider.ts": "ef3bd62a54d8d3b34d9f447b456fc03f7bcc8fb384cc673725832b34aba4855c",
+    "src/omp/usage.ts": "b5bf49e5c0092ef3100b9aae4ed6a5ebb7a4b974500626b6019bb473974881a1",
+    "src/output-density.ts": "ceb592f1b4bea20a0a21e849b0126330f00f383f3cbd9adab54cb9435cdebe85",
+    "src/upstream/sol-pi/evidence-preserving-reducer/archive.ts": "a7d9eaaa32a60e5858680fbcabe4bf6688bec34b6880418cab9b8a8af122e888",
+    "src/upstream/sol-pi/evidence-preserving-reducer/candidate.ts": "958f6c4c5ab0bab1df7b5f8154160446f38314618e0191ca4ed6c20b8b043b07",
+    "src/upstream/sol-pi/evidence-preserving-reducer/config.ts": "87aae519d4d1170df9d3635c2441f701127cf82a110cc922a7940eb7c105038a",
+    "src/upstream/sol-pi/evidence-preserving-reducer/receipt.ts": "cfd6fbfe455eb48e704829836d7ae75047c4380a323e7d33d2d14a8fd3ac2405",
+    "src/upstream/sol-pi/observation-pack/observation.ts": "4c03c6f6cb9e518db9d277e5712010509017f4d27b17efbe5009aaabe53b5a5e"
+  },
+  "dependencyLocks": {
+    "package-lock.json": "d3bb253534ec4063f82c10fa931b144bb4354d52528cfdfad80e51d2d116a74a",
+    "sol-omp/bun.lock": "4a489c9e0e0828d2bd5d419873ab2c448c7f421b076bb71e65ae957ce0869c11"
+  }
+}

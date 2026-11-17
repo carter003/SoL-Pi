@@ -7,8 +7,15 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const EXPECTED_OMP = "18.16.0";
-const EXPECTED_BUN = "1.4.4";
+// The manifest is the single version source; still require exact installed versions.
+const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+const EXPECTED_OMP: string = manifest.devDependencies["@oh-my-pi/pi-coding-agent"];
+const EXPECTED_BUN: string = manifest.packageManager.replace(/^bun@/, "");
+assert.match(EXPECTED_OMP, /^\d+\.\d+\.\d+$/);
+assert.match(EXPECTED_BUN, /^\d+\.\d+\.\d+$/);
+assert.equal(manifest.devDependencies["@oh-my-pi/pi-ai"], EXPECTED_OMP);
+assert.equal(manifest.peerDependencies["@oh-my-pi/pi-coding-agent"], EXPECTED_OMP);
+assert.equal(manifest.peerDependencies["@oh-my-pi/pi-ai"], EXPECTED_OMP);
 class Blocked extends Error {}
 
 async function runCli(cli: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {

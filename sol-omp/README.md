@@ -4,12 +4,12 @@
 
 同一仓库现提供一个不依赖 MCP 的 Codex CLI MVP adapter：源码、Markdown、配置、diff、搜索和普通文件读取始终沿用 Codex 原路径；只有明确的测试、构建、类型检查、lint 和运行日志命令在模型可见输出达到 4 KiB 时才同步归档，并返回经过精确引用校验的 EPR receipt。配置、边界和读取命令见 [Codex adapter 文档](docs/codex.md)。
 
-**功能边界：** 已实现观察归档、首次请求前占位、关键词检索、分页恢复和严格用户级配置。2026-11-03 已在 OMP 18.16.0 / Bun 1.4.4 上通过 103 项测试、真实加载/退出及宿主 session 路径下的检索/逐字节回读烟测。以下历史验证记录保留为证据，不能代表本轮模型 E2E：Action Fusion 保持关闭；Online Context Compact 未移植。
+**功能边界：** 已实现观察归档、首次请求前占位、关键词检索、分页恢复和严格用户级配置。当前固定 OMP 18.22.0 / Bun 1.4.4；本轮优化和命令结果见 [2026-11-17 报告](docs/optimization-2026-11-17.md)。以下历史验证记录保留为证据，不能代表本轮模型 E2E：Action Fusion 保持关闭；Online Context Compact 未移植。
 
 ## 固定环境
 
 - SoL-Pi 源码：`219568034fa54ed121ede80961655e33dfb9d0e3`（2026-10-19 同步）。本轮差异、适配判断与验证见 [升级报告](docs/upstream-sync-2026-10-19.md)。
-- OMP：本地固定 npm 包及本轮验证目标为 `18.16.0`；此前 18.1.18/18.1.19/18.2.5/18.12.2 的记录保留为历史证据。
+- OMP：本地固定 npm 包及本轮验证目标为 `18.22.0`；此前 18.1.18/18.1.19/18.2.5/18.12.2/18.16.0 的记录保留为历史证据。
 - Bun：`1.4.4`。CI 使用 GitHub Actions `ubuntu-22.04` Linux runner。OMP 的运行时导出包含 `node_modules` 内 TypeScript 源码，因此使用 Bun，不提供 Node-only fallback。
 
 `upstream.lock.json` 保留来源、适配文件校验值和分阶段验证记录，不是依赖解析锁。`bun.lock` 是已提交的依赖锁；使用下述 frozen 命令复现依赖。当前安装和实测数据见 [验证报告](docs/validation-report.md)。
@@ -18,12 +18,13 @@
 
 ```bash
 cd SoL-Pi/sol-omp
-bun --version             # 本次验证版本为 1.3.14
+bun --version             # 固定 Bun 1.4.4
 bun install --frozen-lockfile --ignore-scripts  # 需要已有 bun.lock
 bun audit --audit-level=high
 bun run typecheck
 bun test
 bun run smoke
+bun run smoke:codex-process  # 适配器独立进程合约；不是 Codex 宿主 E2E
 ```
 
 2026-10-19 冻结锁安装后的 `bun audit --audit-level=high` **PASS：0 vulnerabilities**。仅升级 OMP 时旧锁仍保留有告警的 `adm-zip`/`sharp`；本轮用固定 manifest 重新解析传递依赖后复核通过。中途失败和具体版本见 [升级报告](docs/upstream-sync-2026-10-19.md)。类型检查/运行测试通过不代替安全审计通过。
@@ -35,7 +36,7 @@ bun run smoke
 
 ## 使用和配置
 
-正常使用继续由 OMP 管理模型和认证。本轮只更新 checkout 依赖，不改全局 OMP 或用户配置。已有持久链接的宿主也须先确认版本为 18.16.0；需建立新链接时，按所选范围使用宿主命令，例如 user 范围：
+正常使用继续由 OMP 管理模型和认证。本轮只更新 checkout 依赖，不改全局 OMP 或用户配置。已有持久链接的宿主也须先确认版本为 18.22.0；需建立新链接时，按所选范围使用宿主命令，例如 user 范围：
 
 ```bash
 omp plugin link /absolute/path/to/SoL-Pi/sol-omp --scope user
@@ -202,3 +203,20 @@ omp config set bash.autoBackground.enabled true
 [Action Fusion 阻塞](docs/action-fusion-blocker.md)：同名 `ctx.invokeTool()` 不能从 edit 调用 bash，直接 `api.exec()` 不经过 bash 审批和 tool_call 拦截；适配包当前没有 then_run、队列或融合执行实现。上面的原生 eval 方案由 OMP 自己执行，不解除该扩展接口阻塞，也不能计为 sol-omp Action Fusion 验收通过。
 
 不接管 Compact，不自动中断/续跑/清理，不做大规模性能基准、上游自动同步、Marketplace 或 npm 发布。本次仅完成单一合成文本的开关对照及实际 OMP 生命周期验证；分支导航、Compact 组合、跨机器迁移和 Windows 原生环境未验证。源码映射和适配理由见 [UPSTREAM.md](UPSTREAM.md)。
+
+## 2026-11-17 长会话优化
+
+ObservationPack 缓存稳定文本的元数据和占位，最多 128 项、保守估计 4 MiB 文本。
+缓存按实际内容校对，根目录变化或 session 切换时释放；不会缓存文件完整性结论。
+每次投影仍逐字节/hash 检查现有归档，损坏时保留原文，删除时由原会话重建。
+首尾摘录只扫描预算内的完整行，不再为整个日志分配行数组。
+
+Reducer 每个会话最多保留 4 MiB 文本和 2048 个候选身份，最多同时跟踪 4 个会话。
+失败后释放正文；settle 时释放已离开上下文的正文，但保留 attempted 标记防止重复付费。
+达到上限时不再接纳相应的新辅助工作，原文/ObservationPack 回退继续有效。
+session 切换/关闭清空内存并取消在途请求，不删除归档；返回旧会话与重启一样，不复用旧 receipt。
+取消仍依赖宿主/供应商协作，以上是保留文本的预算，不是整个进程 RSS 上限。
+
+`bun run benchmark:observations --baseline /path/to/baseline/sol-omp` 可对照本地投影热路径。
+它使用合成文本，验证投影字节一致，不调用模型、不估算净费用或任务质量。
+Codex 安装器现只合并 Hook，保持原生输出预算和全局指令不变；本轮未在用户配置中安装 Hook。

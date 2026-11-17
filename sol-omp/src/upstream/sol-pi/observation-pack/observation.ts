@@ -53,9 +53,7 @@ export function estimateTokens(text: string): number {
 export function countLines(text: string): number {
 	if (text.length === 0) return 0;
 	let lines = text.endsWith("\n") ? 0 : 1;
-	for (const character of text) {
-		if (character === "\n") lines += 1;
-	}
+	for (let index = text.indexOf("\n"); index !== -1; index = text.indexOf("\n", index + 1)) lines += 1;
 	return lines;
 }
 
@@ -77,11 +75,17 @@ export function isPureTextResult(message: AgentMessage): message is ToolResultMe
 }
 
 function textFromResult(message: ToolResultMessage): string {
+	if (message.content.length === 1) return (message.content[0] as TextContent).text;
 	return (message.content as TextContent[]).map((block) => block.text).join("\n");
 }
 
 function containsReducerReceipt(text: string): boolean {
-	return text.split("\n").some((line) => line === EVIDENCE_REDUCER_RECEIPT_PREFIX);
+	const marker = EVIDENCE_REDUCER_RECEIPT_PREFIX;
+	for (let index = text.indexOf(marker); index !== -1; index = text.indexOf(marker, index + marker.length)) {
+		const end = index + marker.length;
+		if ((index === 0 || text[index - 1] === "\n") && (end === text.length || text[end] === "\n")) return true;
+	}
+	return false;
 }
 
 /**
@@ -160,20 +164,37 @@ export async function ensureStored(observation: Observation): Promise<void> {
 }
 
 function completeLineExcerpt(text: string, budgetBytes: number, fromEnd: boolean): string {
-	const lines = text.split(/(?<=\n)/);
 	const selected: string[] = [];
 	let selectedBytes = 0;
-	let index = fromEnd ? lines.length - 1 : 0;
-
-	while (index >= 0 && index < lines.length) {
-		const line = lines[index];
-		if (line === undefined) break;
+	let cursor = fromEnd ? text.length : 0;
+	while (fromEnd ? cursor > 0 : cursor < text.length) {
+		// A UTF-8 excerpt of N bytes cannot contain more than N UTF-16 code units.
+		// Search only within the remaining budget, even for a multi-megabyte line.
+		const remaining = budgetBytes - selectedBytes;
+		let start: number;
+		let end: number;
+		if (fromEnd) {
+			end = cursor;
+			const windowStart = Math.max(0, end - remaining - 1);
+			const window = text.slice(windowStart, end);
+			const beforeTerminator = window.endsWith("\n") ? window.length - 2 : window.length - 1;
+			const previous = beforeTerminator < 0 ? -1 : window.lastIndexOf("\n", beforeTerminator);
+			if (previous < 0 && windowStart > 0) break;
+			start = previous < 0 ? 0 : windowStart + previous + 1;
+		} else {
+			start = cursor;
+			const window = text.slice(start, start + remaining + 1);
+			const newline = window.indexOf("\n");
+			end = newline < 0 ? text.length : start + newline + 1;
+		}
+		if (end - start > remaining) break;
+		const line = text.slice(start, end);
 		const lineBytes = Buffer.byteLength(line, "utf8");
 		if (selectedBytes + lineBytes > budgetBytes) break;
 		if (fromEnd) selected.unshift(line);
 		else selected.push(line);
 		selectedBytes += lineBytes;
-		index += fromEnd ? -1 : 1;
+		cursor = fromEnd ? start : end;
 	}
 
 	return selected.join("");

@@ -19,6 +19,9 @@ export { detectTruncation, isValidFullArtifact, resolveArtifactContent } from ".
 type Message = ContextEvent["messages"][number];
 type ToolMessage = Extract<Message, { role: "toolResult" }>;
 type Content = ToolResultEvent["content"];
+export const REDUCER_MAX_SESSIONS = 4;
+export const REDUCER_MAX_CANDIDATES = 2048;
+export const REDUCER_MAX_RETAINED_BYTES = 4 * 1024 * 1024;
 interface Candidate {
   sourceSha256: string;
   toolCallId: string;
@@ -33,6 +36,7 @@ interface Candidate {
   fallback?: string;
   attempted: boolean;
   receipt?: string;
+  retainedBytes: number;
 }
 interface Target { hash: string; candidates: Candidate[] }
 interface SessionState {
@@ -40,6 +44,7 @@ interface SessionState {
   activeEvals: Set<string>;
   candidates: Map<string, Candidate>;
   targets: Map<string, Target>;
+  retainedBytes: number;
 }
 function text(content: Content): string | undefined {
   return content.length && content.every(block => block.type === "text")
@@ -62,6 +67,7 @@ export function resultFailed(event: { isError?: boolean; details?: unknown; cont
 /** In-memory, session/tool/hash keyed. No jobs, retries, continuation, or history mutation. */
 export class EvidencePreservingReducer {
   private readonly sessions = new Map<string, SessionState>();
+  private readonly settling = new Set<AbortController>();
   private readonly config: SolOmpConfig;
   private readonly invoke: typeof callReducer;
   private readonly log: (event: Record<string, unknown>) => void;
@@ -71,10 +77,42 @@ export class EvidencePreservingReducer {
     this.log = log;
   }
 
-  private state(root: string): SessionState {
+  clear(): void {
+    for (const controller of this.settling) controller.abort(new DOMException("Reducer session changed", "AbortError"));
+    this.sessions.clear();
+  }
+
+  memoryStats() {
+    return { sessions: this.sessions.size,
+      candidates: [...this.sessions.values()].reduce((sum, state) => sum + state.candidates.size, 0),
+      retainedBytes: [...this.sessions.values()].reduce((sum, state) => sum + state.retainedBytes, 0) };
+  }
+
+  private releasePayload(state: SessionState, candidate: Candidate): void {
+    state.retainedBytes -= candidate.retainedBytes;
+    candidate.retainedBytes = 0;
+    candidate.body = ""; candidate.observedBody = ""; candidate.command = "";
+    candidate.receipt = undefined;
+    // Keep the small identity/attempt tombstone, so cleanup cannot retry a paid request.
+  }
+
+  private prune(state: SessionState, messages: Message[]): void {
+    const present = new Set(messages.filter(message => message.role === "toolResult").map(message => message.toolCallId));
+    for (const candidate of state.candidates.values()) {
+      if (present.has(candidate.targetId)) continue;
+      candidate.attempted = true;
+      candidate.fallback = "source-not-in-current-observation";
+      this.releasePayload(state, candidate);
+      state.targets.delete(candidate.targetId);
+    }
+  }
+
+  private state(root: string): SessionState | undefined {
     let state = this.sessions.get(root);
     if (!state) {
-      state = { activeEvals: new Set(), candidates: new Map(), targets: new Map(), config: {
+      // Saturation fails open. Do not evict deduplication records and accidentally retry.
+      if (this.sessions.size >= REDUCER_MAX_SESSIONS) return undefined;
+      state = { activeEvals: new Set(), candidates: new Map(), targets: new Map(), retainedBytes: 0, config: {
         ...loadReducerConfig(root, { reducerProvider: this.config.evidencePreservingReducerProvider, reducerModel: this.config.evidencePreservingReducerModel }),
         timeoutMs: this.config.evidencePreservingReducerTimeoutMs,
         minBytes: this.config.evidencePreservingReducerMinBytes,
@@ -84,10 +122,11 @@ export class EvidencePreservingReducer {
     return state;
   }
   begin(toolName: string, toolCallId: string, root: string): void {
-    if (toolName === "eval") this.state(root).activeEvals.add(toolCallId);
+    if (toolName === "eval") this.state(root)?.activeEvals.add(toolCallId);
   }
   observe(event: ToolResultEvent, root: string): void {
     const state = this.state(root);
+    if (!state) return;
     if (event.toolName === "eval") {
       state.activeEvals.delete(event.toolCallId);
       const body = text(event.content);
@@ -110,6 +149,7 @@ export class EvidencePreservingReducer {
     const observedBody = reducible.body;
     const key = `${event.toolCallId}\0${sha256(observedBody)}`;
     if (state.candidates.has(key)) return;
+    if (state.candidates.size >= REDUCER_MAX_CANDIDATES) return;
     const details = event.details;
     const failed = resultFailed(event);
     const candidate: Candidate = {
@@ -124,11 +164,20 @@ export class EvidencePreservingReducer {
       artifactId: truncation.artifactId,
       sourceRecovered: !truncation.isTruncated,
       attempted: false,
+      retainedBytes: 2 * (observedBody.length * 2 + reducible.command.length),
       fallback: state.activeEvals.size > 1 ? "ambiguous-eval-parent"
         : recordValue(details, "timedOut") === true ? "tool-timeout"
         : recordValue(recordValue(details, "async"), "state") !== undefined ? "async-tool-result"
         : undefined,
     };
+
+    if (state.retainedBytes + candidate.retainedBytes > REDUCER_MAX_RETAINED_BYTES) {
+      candidate.attempted = true;
+      candidate.fallback = "memory-budget-exceeded";
+      candidate.body = ""; candidate.observedBody = ""; candidate.command = "";
+      candidate.retainedBytes = 0;
+    }
+    state.retainedBytes += candidate.retainedBytes;
 
     // tool_result has no run signal: collect synchronously; recover only during settle.
     state.candidates.set(key, candidate);
@@ -138,6 +187,7 @@ export class EvidencePreservingReducer {
   /** OMP 18.1.19 allows 30s per handler; reserve 5s for abort/drain. */
   async settle(messages: Message[], ctx: ExtensionContext, signal: AbortSignal): Promise<void> {
     const controller = new AbortController();
+    this.settling.add(controller);
     const relay = () => controller.abort(signal.reason);
     if (signal.aborted) relay();
     else signal.addEventListener("abort", relay, { once: true });
@@ -150,6 +200,7 @@ export class EvidencePreservingReducer {
     } finally {
       clearTimeout(timer);
       signal.removeEventListener("abort", relay);
+      this.settling.delete(controller);
     }
   }
 
@@ -159,6 +210,8 @@ export class EvidencePreservingReducer {
       || (!signal.aborted && performance.now() >= deadline) ? "settle-timeout" : "cancelled";
     const root = runtimeRoot(ctx);
     const state = this.state(root);
+    if (!state) return;
+    this.prune(state, messages);
     state.activeEvals.clear();
     const present = new Map(messages.filter((message): message is ToolMessage => message.role === "toolResult")
       .map(message => [message.toolCallId, message]));
@@ -166,69 +219,84 @@ export class EvidencePreservingReducer {
       if (candidate.attempted) continue;
       // Claim before the first await, including recovery, so concurrent settle cannot duplicate work.
       candidate.attempted = true;
-      const identity = { session: ctx.sessionManager.getSessionId(), toolCallId: candidate.toolCallId,
-        targetId: candidate.targetId, sourceSha256: candidate.sourceSha256 };
-      const fallback = (reason: string) => { candidate.fallback = reason; this.log({ ...identity, phase: "fallback", reason }); };
-      if (expired()) { fallback(abortReason()); continue; }
-      if (candidate.fallback) { fallback(candidate.fallback); continue; }
-      const message = present.get(candidate.targetId);
-      const target = state.targets.get(candidate.targetId);
-      const messageText = message && text(message.content);
-      if (!message || !target || messageText === undefined || sha256(messageText) !== target.hash
-        || !this.replaceBody(messageText, candidate.observedBody, "receipt-probe")) {
-        fallback("source-not-in-current-observation"); continue;
-      }
-      if (expired()) { fallback(abortReason()); continue; }
-      if (candidate.isTruncated && !candidate.sourceRecovered) {
-        const full = candidate.artifactId
-          ? await resolveArtifactContent(candidate.artifactId, ctx, signal, deadline) : undefined;
-        if (expired()) { fallback(abortReason()); continue; }
-        if (!full) { fallback("incomplete-truncated-source"); continue; }
-        candidate.body = full;
-        candidate.sourceSha256 = sha256(full);
-        identity.sourceSha256 = candidate.sourceSha256;
-        candidate.sourceRecovered = true;
-      }
-      const rejection = Buffer.byteLength(candidate.body, "utf8") < state.config.minBytes ? "source-under-min-bytes"
-        : LIKELY_SECRET.test(candidate.body) ? "likely-secret"
-        : candidate.body.length > state.config.maxChars ? "source-over-max-chars"
-        : !candidate.isError && /(?:^|\n)(?:ERROR|FAIL(?:ED)?|FATAL|panic|Exception)\b/iu.test(candidate.body) ? "ambiguous-failure-status"
-        : undefined;
-      if (rejection) { fallback(rejection); continue; }
-      if (expired()) { fallback(abortReason()); continue; }
-      const config = state.config;
       try {
-        const archive = await archiveBody(config.storeRoot, candidate.body);
+        const identity = { session: ctx.sessionManager.getSessionId(), toolCallId: candidate.toolCallId,
+          targetId: candidate.targetId, sourceSha256: candidate.sourceSha256 };
+        const fallback = (reason: string) => { candidate.fallback = reason; this.log({ ...identity, phase: "fallback", reason }); };
         if (expired()) { fallback(abortReason()); continue; }
-        this.log({ ...identity, phase: "request", sourceBytes: archive.bytes, provider: config.reducerProvider, model: config.reducerModel });
-        const start = performance.now();
-        let response;
-        try { response = await this.invoke(config, candidate.command, candidate.isError, archive, candidate.body, ctx, signal); }
-        catch (error) {
-          this.log({ ...identity, phase: "response", durationMs: performance.now() - start, usage: null, cost: null });
-          fallback(expired() ? abortReason() : error instanceof Error && error.name === "TimeoutError" ? "timeout" : "provider-exception");
-          continue;
+        if (candidate.fallback) { fallback(candidate.fallback); continue; }
+        const message = present.get(candidate.targetId);
+        const target = state.targets.get(candidate.targetId);
+        const messageText = message && text(message.content);
+        if (!message || !target || messageText === undefined || sha256(messageText) !== target.hash
+          || !this.replaceBody(messageText, candidate.observedBody, "receipt-probe")) {
+          fallback("source-not-in-current-observation"); continue;
         }
-        this.log({ ...identity, phase: "response", provider: response.provider, model: response.model,
-          durationMs: response.durationMs, stopReason: response.stopReason, usage: response.usage, cost: response.cost,
-          attempts: response.attempts, usageComplete: response.usageComplete });
         if (expired()) { fallback(abortReason()); continue; }
-        if (!response.ok) { fallback(response.errorMessage === "Reducer request timed out" ? "timeout" : "provider-error"); continue; }
-        const checked = validateReceipt(response.outputText, archive, candidate.body, candidate.isError);
-        if (!checked.ok) { fallback(checked.reason); continue; }
-        const receipt = receiptText(candidate.command, archive, checked.value, response);
-        const receiptBytes = Buffer.byteLength(receipt, "utf8");
-        if (receiptBytes >= archive.bytes) { fallback("receipt-not-smaller"); continue; }
-        if (1 - receiptBytes / archive.bytes < this.config.evidencePreservingReducerMinReductionRatio) {
-          fallback("receipt-under-min-reduction"); continue;
+        if (candidate.isTruncated && !candidate.sourceRecovered) {
+          const full = candidate.artifactId
+            ? await resolveArtifactContent(candidate.artifactId, ctx, signal, deadline) : undefined;
+          if (expired()) { fallback(abortReason()); continue; }
+          if (!full) { fallback("incomplete-truncated-source"); continue; }
+          const retainedBytes = 2 * (full.length + candidate.observedBody.length + candidate.command.length);
+          if (state.retainedBytes - candidate.retainedBytes + retainedBytes > REDUCER_MAX_RETAINED_BYTES) {
+            fallback("memory-budget-exceeded"); continue;
+          }
+          state.retainedBytes += retainedBytes - candidate.retainedBytes;
+          candidate.retainedBytes = retainedBytes;
+          candidate.body = full;
+          candidate.sourceSha256 = sha256(full);
+          identity.sourceSha256 = candidate.sourceSha256;
+          candidate.sourceRecovered = true;
         }
-        // Recheck disk, including existing-object integrity, before caching a projection.
-        await archiveBody(config.storeRoot, candidate.body);
+        const rejection = Buffer.byteLength(candidate.body, "utf8") < state.config.minBytes ? "source-under-min-bytes"
+          : LIKELY_SECRET.test(candidate.body) ? "likely-secret"
+          : candidate.body.length > state.config.maxChars ? "source-over-max-chars"
+          : !candidate.isError && /(?:^|\n)(?:ERROR|FAIL(?:ED)?|FATAL|panic|Exception)\b/iu.test(candidate.body) ? "ambiguous-failure-status"
+          : undefined;
+        if (rejection) { fallback(rejection); continue; }
         if (expired()) { fallback(abortReason()); continue; }
-        candidate.receipt = receipt;
-        this.log({ ...identity, phase: "verified", sourceBytes: archive.bytes, receiptBytes: Buffer.byteLength(receipt, "utf8"),
-          status: checked.value.status, uncertain: checked.value.uncertain, evidence: checked.value.evidence });
-      } catch { fallback(expired() ? abortReason() : "archive-or-validation-error"); }
+        const config = state.config;
+        try {
+          const archive = await archiveBody(config.storeRoot, candidate.body);
+          if (expired()) { fallback(abortReason()); continue; }
+          this.log({ ...identity, phase: "request", sourceBytes: archive.bytes, provider: config.reducerProvider, model: config.reducerModel });
+          const start = performance.now();
+          let response;
+          try { response = await this.invoke(config, candidate.command, candidate.isError, archive, candidate.body, ctx, signal); }
+          catch (error) {
+            this.log({ ...identity, phase: "response", durationMs: performance.now() - start, usage: null, cost: null });
+            fallback(expired() ? abortReason() : error instanceof Error && error.name === "TimeoutError" ? "timeout" : "provider-exception");
+            continue;
+          }
+          this.log({ ...identity, phase: "response", provider: response.provider, model: response.model,
+            durationMs: response.durationMs, stopReason: response.stopReason, usage: response.usage, cost: response.cost,
+            attempts: response.attempts, usageComplete: response.usageComplete });
+          if (expired()) { fallback(abortReason()); continue; }
+          if (!response.ok) { fallback(response.errorMessage === "Reducer request timed out" ? "timeout" : "provider-error"); continue; }
+          const checked = validateReceipt(response.outputText, archive, candidate.body, candidate.isError);
+          if (!checked.ok) { fallback(checked.reason); continue; }
+          const receipt = receiptText(candidate.command, archive, checked.value, response);
+          const receiptBytes = Buffer.byteLength(receipt, "utf8");
+          if (state.retainedBytes + receipt.length * 2 > REDUCER_MAX_RETAINED_BYTES) {
+            fallback("memory-budget-exceeded"); continue;
+          }
+          if (receiptBytes >= archive.bytes) { fallback("receipt-not-smaller"); continue; }
+          if (1 - receiptBytes / archive.bytes < this.config.evidencePreservingReducerMinReductionRatio) {
+            fallback("receipt-under-min-reduction"); continue;
+          }
+          // Recheck disk, including existing-object integrity, before caching a projection.
+          await archiveBody(config.storeRoot, candidate.body);
+          if (expired()) { fallback(abortReason()); continue; }
+          candidate.receipt = receipt;
+          candidate.retainedBytes += receipt.length * 2;
+          state.retainedBytes += receipt.length * 2;
+          this.log({ ...identity, phase: "verified", sourceBytes: archive.bytes, receiptBytes: Buffer.byteLength(receipt, "utf8"),
+            status: checked.value.status, uncertain: checked.value.uncertain, evidence: checked.value.evidence });
+        } catch { fallback(expired() ? abortReason() : "archive-or-validation-error"); }
+      } finally {
+        if (!candidate.receipt) this.releasePayload(state, candidate);
+      }
     }
   }
 
@@ -248,6 +316,7 @@ export class EvidencePreservingReducer {
     const state = this.state(root);
     const retained = new Set<Message>();
     const projectedMessages = [...messages];
+    if (!state) return { messages: projectedMessages, retained };
     projection: for (let index = 0; index < messages.length; index++) {
       const message = messages[index];
       if (!message || message.role !== "toolResult") continue;
@@ -285,6 +354,8 @@ export function registerEvidencePreservingReducer(api: ExtensionAPI, config: Sol
       // Optional accounting cannot invalidate a successful archive or receipt.
       try { onEvent?.(event); } catch { api.logger.warn("[sol-omp] reducer accounting unavailable"); }
     });
+  api.on("session_switch", () => reducer.clear());
+  api.on("session_shutdown", () => reducer.clear());
   const reportFailure = (ctx: ExtensionContext, message: string) => {
     api.logger.error(message);
     if (ctx.hasUI && typeof ctx.ui?.notify === "function") ctx.ui.notify(message, "warning");

@@ -1,5 +1,7 @@
 # Action Fusion：AF-OMP-001
 
+2026-11-17 复核：OMP `v18.22.0`（`3e8cff3b7ce19a805c11a26a6dd1703066435851`）公开 `invokeTool` 仍为同名委托，`getAllTools` 提供元数据，`exec` 不是跨工具受保护派发。保持 **BLOCKED / actionFusion=false**；本轮未运行融合权限测试。
+
 2026-11-03 复核：OMP `v18.16.0`（`650f3a108229ee11bf68ba3377f4e8c3391cd424`）的公开 `ExtensionContext.invokeTool` 仍为同名原生工具委托；`ExtensionAPI` 没有当前会话的任意受保护工具派发方法。保持 **BLOCKED / actionFusion=false**。
 
 2026-10-19 复核：OMP `v18.12.2`（`1d5aff90b057ce7dbfe32ea557a527c1b3144b72`）的公开 `ExtensionContext.invokeTool` 仍为同名原生工具委托；`ExtensionAPI` 没有当前会话的任意受保护工具派发方法。`loader.ts` 的 `exec` 继续直达 execCommand，正常工具的审批和 `tool_call` 则在 wrapper 中。保持 **BLOCKED / actionFusion=false**。本轮没有执行融合权限验收，也未改变宿主审批。

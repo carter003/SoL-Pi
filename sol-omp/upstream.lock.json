@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "recordedAt": "2026-11-03",
+  "recordedAt": "2026-11-17",
   "kind": "source-provenance-and-candidate-environment; NOT a dependency resolution lock",
   "fork": {
     "repository": "carter003/SoL-Pi",
@@ -20,21 +20,21 @@
         "sourcePath": "src/sol-pi/extensions/observation-pack/observation.ts",
         "sourceGitBlobSha": "681fdaf0f78c41027c03243348df6a6c5a8d9f00",
         "localPath": "src/upstream/sol-pi/observation-pack/observation.ts",
-        "localSha256": "b3f001a5bd67e36326332dd5b36d456029f6982a456b0ba3515855e296d437ac",
+        "localSha256": "4c03c6f6cb9e518db9d277e5712010509017f4d27b17efbe5009aaabe53b5a5e",
         "mode": "copied-with-documented-type-and-I/O-adaptations"
       },
       {
         "sourcePath": "src/sol-pi/extensions/observation-pack/index.ts",
         "sourceGitBlobSha": "289ebc9d88626600e0a53fdbbf01df43a5d9ec79",
         "localPath": "src/omp/observation-pack.ts",
-        "localSha256": "4c6d6488c708fdcc44c833656866914258b0f33b3d42b1682dde071c78fcb106",
+        "localSha256": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
         "mode": "derived-OMP-registration-and-projection"
       },
       {
         "sourcePath": "src/sol-pi/runtime-paths.ts",
         "sourceGitBlobSha": "ca8bef24b2776d634745fce05507d26504024803",
         "localPath": "src/omp/observation-pack.ts",
-        "localSha256": "4c6d6488c708fdcc44c833656866914258b0f33b3d42b1682dde071c78fcb106",
+        "localSha256": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
         "mode": "derived-runtimeRoot-function"
       },
       {
@@ -83,7 +83,7 @@
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/index.ts",
         "sourceGitBlobSha": "497ba9c2cc1716a9915a0eff239ffb1be6a2b2c8",
         "localPath": "src/omp/evidence-preserving-reducer.ts",
-        "localSha256": "d7481f0aaf7794a1061eca8c6c6e22719102d8dcc312c035fa09faf3df9b9025",
+        "localSha256": "9bb63b312a52db4c563e3288631051f8776aee17090de7e33c9e89ffef6fc718",
         "mode": "derived-OMP-public-API-adapter"
       }
     ],
@@ -95,31 +95,32 @@
   },
   "omp": {
     "package": "@oh-my-pi/pi-coding-agent",
-    "candidateVersion": "18.16.0",
-    "tag": "v18.16.0",
-    "commit": "650f3a108229ee11bf68ba3377f4e8c3391cd424",
+    "candidateVersion": "18.22.0",
+    "tag": "v18.22.0",
+    "commit": "3e8cff3b7ce19a805c11a26a6dd1703066435851",
     "installationForm": "local npm package run with pinned Bun",
-    "actuallyInstalledVersion": "18.16.0",
+    "actuallyInstalledVersion": "18.22.0",
     "runtimeVerifiedVersions": [
       "18.1.18",
       "18.1.19",
       "18.2.5",
       "18.12.2",
-      "18.16.0"
+      "18.16.0",
+      "18.22.0"
     ],
     "loadStatus": "PASS",
     "auditedFiles": [
       {
         "path": "packages/coding-agent/src/extensibility/extensions/types.ts",
-        "gitBlobSha": "a5515b9a5452d0c8dc94be7b58f1c7fbf10c9875"
+        "gitBlobSha": "e86aee6c2c398b53abed41f5a663b5d4852405eb"
       },
       {
         "path": "packages/coding-agent/src/extensibility/extensions/loader.ts",
-        "gitBlobSha": "30c18d3d83b5820b84b75db5abb229b9ea59ed15"
+        "gitBlobSha": "525ccaf2ce49f73c1d876b3b2a244b7452d5333b"
       },
       {
         "path": "packages/coding-agent/src/extensibility/extensions/wrapper.ts",
-        "gitBlobSha": "c5205cdc0746feaa6029e21789895e94b3f49ff2"
+        "gitBlobSha": "d8cc7e737d2729c23afe001b8f33e57447b3f2df"
       },
       {
         "path": "packages/coding-agent/src/exec/exec.ts",
@@ -127,18 +128,18 @@
       },
       {
         "path": "packages/coding-agent/src/index.ts",
-        "gitBlobSha": "8f8db4b27bef896d1819643886c5481d859d37b9"
+        "gitBlobSha": "63d7ca4231db2b49acad99125d7bac88fcf6e72c"
       },
       {
         "path": "packages/utils/src/dirs.ts",
-        "gitBlobSha": "883cd89fde4ab3b3768d06ff7f3805b6a7a271d2"
+        "gitBlobSha": "3b4ea97f2727172eeb6961d21f20417670a74576"
       },
       {
         "path": "docs/extension-loading.md",
-        "gitBlobSha": "11d9905cde94836669de1006deb2ce945d976b3d"
+        "gitBlobSha": "489e43d6bf93a49f68b30ad3210dca6b86f6baeb"
       }
     ],
-    "verificationScope": "semantic typecheck, 103 Bun unit tests, real CLI load/shutdown, tool registration, public session paths, literal archive search and exact paged recall; MODEL_E2E not run"
+    "verificationScope": "112 Bun unit tests, semantic typecheck, real CLI loading/shutdown with packing disabled/enabled, real-session archive search and exact 28024-byte recall; not model E2E"
   },
   "bun": {
     "candidateVersion": "1.4.4",
@@ -481,5 +482,60 @@
     "evidence": "docs/upstream-sync-2026-11-03.md",
     "completedAt": "2026-11-03T09:45:00.000000+08:00"
   },
-  "historicalRecordsNote": "validation, ciEvidence, actuallyExecutedEnvironment, contextBudgetFix, evidencePreservingReducer (including currentUserRoute), omp18_2_5Validation, recallUtf8Alignment, upstreamSync20260926 and upstreamSync20261019 retain their original historical scope. Current run results are in upstreamSync20261103; no user route was re-read or changed."
+  "historicalRecordsNote": "Earlier validation, CI, model comparisons, routes and sync fields retain their original historical scope. Current checkout results are in optimization20261117. No user route or authentication configuration was read or changed.",
+  "optimization20261117": {
+    "recordedAt": "2026-11-17",
+    "startingCommit": "1d243a4e9f2906ee7ee43bc03e8141efb2c9c1da",
+    "changes": [
+      "OMP 18.22.0",
+      "Vitest 4.1.12",
+      "bounded observation metadata cache and bounded line excerpts",
+      "bounded reducer payloads, dedup tombstones and lifecycle cleanup",
+      "Codex installer preserves output budgets and instructions",
+      "version-derived OMP smoke, adapter subprocess smoke and local benchmark"
+    ],
+    "checks": {
+      "rootCheck": "PASS: 268 tests, typecheck, package inspection",
+      "rootAudit": "PASS: 0 vulnerabilities",
+      "piStrictCompatibility": "PASS: 1.5.0",
+      "allMechanisms": "PASS: 4 tests",
+      "skillExamples": "PASS: 15 tests",
+      "ompTypecheck": "PASS",
+      "ompTests": "PASS: 112 tests",
+      "ompSmoke": "PASS: OMP 18.22.0 / Bun 1.4.4",
+      "ompAudit": "PASS: 0 vulnerabilities",
+      "codexProcessSmoke": "PASS; NOT host E2E",
+      "localBenchmark": "PASS; identical projections, full archive checks, 0 model calls",
+      "modelE2E": "NOT_RUN",
+      "codexHostE2E": "NOT_RUN",
+      "remoteCI": "NOT_RUN"
+    },
+    "runtimeSha256": {
+      "src/codex/cli.ts": "f80b4c721d1adf73c0711f2571788e2960b8a934f0b7a055b42501c9838a06e2",
+      "src/codex/evidence-reducer.ts": "2a1464fa279d6c1a2f6a780e3af1246dbc5c233da88c15938a4690bfaab1099b",
+      "src/codex/observation-store.ts": "bd76236ce8f30c729fba6ab5ec42f4ef745fadf49ae5c71d6326b86072e5a405",
+      "src/codex/post-tool-use.ts": "46979075056ac026bd0a089573571732413e95f53dc2591139a9528b8d93417d",
+      "src/codex/user-install.ts": "18959fbbacdc51dfab735537856abc1e51a248fbc58a52441edc915cfff5ee58",
+      "src/config.ts": "918af4a9ac011f3d626f979d2413a943bcfd20792ddb057f6cbaa36a5725fb47",
+      "src/index.ts": "cea84ae445fcae44a82124561069e9c263565af88de68f2801d75086008ab5e7",
+      "src/omp/action-fusion.ts": "aed5757f686e9156cd46b61e474951caac782631d982ee20c37809f0fdf633db",
+      "src/omp/artifact-source.ts": "42aca69d024bdf89c56ff478d2a8db8a279d7113c29f60ddb1e7367d94d51fa8",
+      "src/omp/evidence-preserving-reducer.ts": "9bb63b312a52db4c563e3288631051f8776aee17090de7e33c9e89ffef6fc718",
+      "src/omp/observation-pack.ts": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
+      "src/omp/observation-search.ts": "3a1c60cbdea12129bea34e1a51cafc2ea2de54e1a3159f2843005b023ec84ed3",
+      "src/omp/reducer-provider.ts": "ef3bd62a54d8d3b34d9f447b456fc03f7bcc8fb384cc673725832b34aba4855c",
+      "src/omp/usage.ts": "b5bf49e5c0092ef3100b9aae4ed6a5ebb7a4b974500626b6019bb473974881a1",
+      "src/output-density.ts": "ceb592f1b4bea20a0a21e849b0126330f00f383f3cbd9adab54cb9435cdebe85",
+      "src/upstream/sol-pi/evidence-preserving-reducer/archive.ts": "a7d9eaaa32a60e5858680fbcabe4bf6688bec34b6880418cab9b8a8af122e888",
+      "src/upstream/sol-pi/evidence-preserving-reducer/candidate.ts": "958f6c4c5ab0bab1df7b5f8154160446f38314618e0191ca4ed6c20b8b043b07",
+      "src/upstream/sol-pi/evidence-preserving-reducer/config.ts": "87aae519d4d1170df9d3635c2441f701127cf82a110cc922a7940eb7c105038a",
+      "src/upstream/sol-pi/evidence-preserving-reducer/receipt.ts": "cfd6fbfe455eb48e704829836d7ae75047c4380a323e7d33d2d14a8fd3ac2405",
+      "src/upstream/sol-pi/observation-pack/observation.ts": "4c03c6f6cb9e518db9d277e5712010509017f4d27b17efbe5009aaabe53b5a5e"
+    },
+    "dependencyLocks": {
+      "package-lock.json": "d3bb253534ec4063f82c10fa931b144bb4354d52528cfdfad80e51d2d116a74a",
+      "sol-omp/bun.lock": "4a489c9e0e0828d2bd5d419873ab2c448c7f421b076bb71e65ae957ce0869c11"
+    },
+    "evidence": "docs/optimization-2026-11-17.json"
+  }
 }
