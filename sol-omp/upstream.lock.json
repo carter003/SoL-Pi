@@ -537,5 +537,42 @@
       "sol-omp/bun.lock": "4a489c9e0e0828d2bd5d419873ab2c448c7f421b076bb71e65ae957ce0869c11"
     },
     "evidence": "docs/optimization-2026-11-17.json"
+  },
+  "review20261127": {
+    "recordedAt": "2026-11-27",
+    "startingCommit": "db9c6605891d35fa27b2181459720d677db46eb3",
+    "upstreamCheck": {
+      "nvidiaMain": "097fad0105181dd93003eb4948a0d649a550bfe2",
+      "nvidiaBaselineUnchanged": true,
+      "nvidiaDiffFromBaseline": "README.md one News line only; no source changes",
+      "ompLatest": "19.2.1",
+      "ompKept": "18.22.0",
+      "ompTrial": "isolated copy on 19.2.1 with zero source changes: typecheck PASS, 112 tests PASS, smoke PASS, smoke:codex-process PASS, audit 0 vulnerabilities",
+      "ompUpgradeDeferredReason": "OMP 19.2.x no longer provides @earendil-works/pi-tui to extensions; root SoL-Pi fails to load (NVlabs/SoL-Pi issue #135, no fix PR at review time)",
+      "piLatest": "1.6.1",
+      "piKept": "1.5.0",
+      "piUpgradeDeferredReason": "onlineContextCompact aborts the turn on Pi 1.6.x (NVlabs/SoL-Pi issue #134)",
+      "bunLatest": "1.4.5",
+      "bunKept": "1.4.4",
+      "actionFusion": "BLOCKED; OMP 19.2.1 invokeTool is still same-name delegation and api.exec still bypasses tool approval"
+    },
+    "changes": [
+      "obs_recall eof header drops next_offset and says 'final chunk; do not continue' (NVlabs/SoL-Pi issue #122 / PR #123)",
+      "obs_recall tool and offset descriptions state 'until eof=true'",
+      "action-fusion.ts rejection text and UPSTREAM.md baseline corrected from 18.16.0 to 18.22.0"
+    ],
+    "checks": {
+      "ompTypecheck": "PASS",
+      "ompTests": "PASS: 112 tests, 0 fail",
+      "ompSmoke": "PASS: OMP 18.22.0 / Bun 1.4.4, archive search and 28024-byte recall",
+      "codexProcessSmoke": "PASS; NOT host E2E",
+      "ompAudit": "PASS: 0 vulnerabilities, 72 packages",
+      "modelE2E": "NOT_RUN",
+      "remoteCI": "NOT_RUN"
+    },
+    "runtimeSha256": {
+      "src/omp/observation-pack.ts": "547721fb526611b6c79f117d95ec14b943b710bf8030c5efc8c1bf1678616bed",
+      "src/omp/action-fusion.ts": "48b591f04e46675853e05e101afa28091b219c41dc378d4e6eecbfbb3af79026"
+    }
   }
 }

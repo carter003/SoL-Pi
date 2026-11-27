@@ -182,9 +182,12 @@ export class ObservationPack {
       throw error;
     }
     signal?.throwIfAborted();
+    // A client that follows next_offset must be able to terminate: at eof the header
+    // drops it and says so, instead of pointing at the same empty tail forever.
+    const where = `[obs_recall id=${id} offset=${chunk.offset}${chunk.offset !== offset ? ` requested_offset=${offset}` : ""}`;
     const text = [
-      `[obs_recall id=${id} offset=${chunk.offset}${chunk.offset !== offset ? ` requested_offset=${offset}` : ""} next_offset=${chunk.nextOffset} eof=${chunk.eof}]`,
-      `[chunk_bytes=${chunk.bytes} chunk_lines=${chunk.lines}; use next_offset to continue]`,
+      chunk.eof ? `${where} eof=true]` : `${where} next_offset=${chunk.nextOffset} eof=false]`,
+      `[chunk_bytes=${chunk.bytes} chunk_lines=${chunk.lines}; ${chunk.eof ? "final chunk; do not continue" : "use next_offset to continue"}]`,
       chunk.text,
     ].join("\n");
     if (Buffer.byteLength(text, "utf8") > RECALL_MAX_BYTES || countLines(text) > RECALL_MAX_LINES) {
@@ -209,12 +212,12 @@ export function registerObservationPack(api: ExtensionAPI, enabled: boolean, red
   api.registerTool({
     name: "obs_recall",
     label: "Recall Observation",
-    description: "Read an archived tool observation from this session by id and byte offset. Start at 0; follow returned next_offset for exact pages. Mid-character offsets automatically align backward to a UTF-8 boundary.",
+    description: "Read an archived tool observation from this session by id and byte offset. Start at 0; follow returned next_offset for exact pages until eof=true. Mid-character offsets automatically align backward to a UTF-8 boundary.",
     approval: "read",
     loadMode: "essential",
     parameters: Type.Object({
       id: Type.String({ description: "Observation id from a sol-omp placeholder", pattern: "^obs_[a-f0-9]{24}$" }),
-      offset: Type.Optional(Type.Integer({ minimum: 0, description: "UTF-8 byte offset, not a character or line count; default 0. Use returned next_offset to continue. Mid-character offsets align backward automatically." })),
+      offset: Type.Optional(Type.Integer({ minimum: 0, description: "UTF-8 byte offset, not a character or line count; default 0. Use returned next_offset to continue until eof=true. Mid-character offsets align backward automatically." })),
     }),
     async execute(_toolCallId, params, signal, _onUpdate, ctx) {
       return pack.recall(runtimeRoot(ctx), params.id, params.offset ?? 0, signal);

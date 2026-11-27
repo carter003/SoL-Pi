@@ -4,7 +4,7 @@
 
 - fork：`carter003/SoL-Pi`，读取到的 main：`d7ecfc089944f0d04b80122a0a9a6ca0d786f3d0`。
 - 上游项目：NVIDIA `NVlabs/SoL-Pi`；当前基线为 `219568034fa54ed121ede80961655e33dfb9d0e3`（2026-10-19 同步）。相对 9 月基线，10 项来源映射中 5 项变化；逐项判断见下节，不自动追踪 main。
-- OMP：固定 npm 包 `@oh-my-pi/pi-coding-agent@18.16.0`，release tag `v18.16.0` 指向 `650f3a108229ee11bf68ba3377f4e8c3391cd424`。7 个扩展审计文件的 Git blob 已更新；完整类型检查、103 项 Bun 测试及真实加载/关闭、归档检索/恢复烟测通过。各项通过/阻塞范围以 `docs/validation-report.md` 为准，不泛称模型 E2E 兼容；旧版本记录保留为历史证据。
+- OMP：当前固定 npm 包 `@oh-my-pi/pi-coding-agent@18.22.0`，release tag `v18.22.0` 指向 `3e8cff3b7ce19a805c11a26a6dd1703066435851`。7 个扩展审计文件的 Git blob 与安装包一致（见 `upstream.lock.json` 的 `omp.auditedFiles`）；112 项 Bun 测试、真实加载/关闭、归档检索/恢复烟测通过。此前 18.16.0（`650f3a108229ee11bf68ba3377f4e8c3391cd424`）的 103 项测试记录保留为历史证据。各项通过/阻塞范围以 `docs/validation-report.md` 和 `docs/optimization-2026-11-17.md` 为准，不泛称模型 E2E 兼容；旧版本记录保留为历史证据。
 - 用户任务原文：`docs/implementation-plan-mvp.md`，按上传文件原样保留。
 
 初次交付历史：当时未克隆完整仓库，本地容器 GitHub DNS 解析失败，GitHub 连接和远端 Actions 可用；通过固定源文件新增 `sol-omp/`，未改变根 SoL-Pi。后续按明确的上游同步任务更新根扩展，当前根运行源码与所选 NVIDIA 提交逐文件一致。
@@ -143,3 +143,15 @@ OMP 固定到 `18.22.0`（`3e8cff3b7ce19a805c11a26a6dd1703066435851`），Pi 开
 
 当前文件 hash、锁文件 hash、运行命令和边界见 `upstream.lock.json` 的 `optimization20261117` 及
 [优化报告](docs/optimization-2026-11-17.md)。上文历史结果不重写为当前结果。
+
+## 2026-11-27 上游检查与 obs_recall 末页修复
+
+检查结果：NVIDIA `main` 为 `097fad0105181dd93003eb4948a0d649a550bfe2`，相对基线 `2195680` 仅多一行 README（宣布 v2 开发中），`sol-omp` 复制的 5 个来源文件无变化，基线不变。OMP 最新为 19.2.1：在隔离副本中零代码改动通过 typecheck、112 项测试、两项烟测和审计，但 19.2.x 不再向扩展提供 `@earendil-works/pi-tui`，根 SoL-Pi 在其上加载失败（上游 issue #135，尚无修复 PR），因此 OMP 保持 18.22.0，不升级。原版 Pi 1.6.x 有 OCC 中止 turn 的已知问题（issue #134），Pi 开发依赖保持 1.5.0。
+
+本次修复对应上游 issue #122 / 未合并 PR #123，本地适配层存在相同缺陷：
+
+- `src/omp/observation-pack.ts`：`obs_recall` 末页（`eof=true`）的头部不再输出 `next_offset`，第二行改为 `final chunk; do not continue`；非末页显式输出 `eof=false`。只跟随 `next_offset` 的客户端此前会在同一空尾部无限重取（上游报告 35 秒内 24,018 次）。`details` 字段不变；现有单元测试通过 `details.eof` 终止，因此新增仅按头部文本终止的断言。
+- 工具描述与 `offset` 参数说明补充 "until eof=true"。
+- `src/omp/action-fusion.ts` 的拒绝文案由 18.16.0 更正为 18.22.0；本文件基线段落同步更正。19.2.1 的 `invokeTool` 仍为同名委托，Action Fusion 保持 BLOCKED。
+
+验证与当前 hash 见 `upstream.lock.json` 的 `review20261127`。

@@ -315,6 +315,12 @@ test("host pagination without an artifact is retained without a packing warning"
   const eof = await pack.recall(root, item.id, item.bytes);
   assert.equal(eof.details.eof, true); assert.equal(eof.details.bytes, 0);
   assert.equal(payload(eof.content[0]!.text), "");
+  // A client that follows next_offset only (never reading eof) must still terminate:
+  // the final header carries no next_offset, exactly like the upstream PR #123 contract.
+  const header = eof.content[0]!.text.split("\n")[0]!;
+  assert.match(header, / eof=true\]$/);
+  assert.doesNotMatch(header, /next_offset=/);
+  assert.match(eof.content[0]!.text.split("\n")[1]!, /final chunk; do not continue/);
 });
 
 test("recall aligns guessed offsets and reconstructs the remaining archive within page limits", async t => {
