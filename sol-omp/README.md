@@ -10,7 +10,7 @@
 
 - SoL-Pi 源码：`219568034fa54ed121ede80961655e33dfb9d0e3`（2026-10-19 同步）。本轮差异、适配判断与验证见 [升级报告](docs/upstream-sync-2026-10-19.md)。
 - OMP：本地固定 npm 包及本轮验证目标为 `18.22.0`；此前 18.1.18/18.1.19/18.2.5/18.12.2/18.16.0 的记录保留为历史证据。
-- Bun：`1.4.4`。CI 使用 GitHub Actions `ubuntu-22.04` Linux runner。OMP 的运行时导出包含 `node_modules` 内 TypeScript 源码，因此使用 Bun，不提供 Node-only fallback。
+- Bun：`1.4.4`。OMP 的运行时导出包含 `node_modules` 内 TypeScript 源码，因此使用 Bun，不提供 Node-only fallback。仓库不配置 CI，验证命令见下节"安装与检查"。
 
 `upstream.lock.json` 保留来源、适配文件校验值和分阶段验证记录，不是依赖解析锁。`bun.lock` 是已提交的依赖锁；使用下述 frozen 命令复现依赖。当前安装和实测数据见 [验证报告](docs/validation-report.md)。
 
