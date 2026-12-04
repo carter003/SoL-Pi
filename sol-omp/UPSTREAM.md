@@ -1,10 +1,24 @@
 # 来源与本地适配记录
 
+## 当前范围（2026-12-04）
+
+OMP 适配器现只保留主模型用量遥测与 `session_start` 加载通知；不注册工具、覆盖 edit/write、订阅 `tool_call`/`tool_result`/`context`，不发送辅助模型请求或改写上下文。配置仅支持 `version: 1` 和 `actionFusion: false`；旧用户 `sol-omp.json` 必须删除全部 `evidencePreservingReducer*` 和 `observationPack` 字段，而不是把开关设为 false。`actionFusion: true` 仍在注册前报错。加载信息为 `[sol-omp] loaded actionFusion=false config=<path>`。
+
+`SOL_OMP_USAGE=` 改用 `sol-omp-usage/2`：顶层只有 `schema`、`session`、`scope`、`elapsedMs` 和 `main`，没有 `reducer`/`total` 桶；主模型缺失 usage、错误、取消、去重和安全日志语义保留。完整字段见 README。
+
+- 删除 OMP 专用 `src/omp/evidence-preserving-reducer.ts`、`reducer-provider.ts`、`artifact-source.ts`、`runtime-root.ts`，以及 `src/upstream/sol-pi/evidence-preserving-reducer/` 下的 `archive.ts`、`candidate.ts`。
+- 同目录 `config.ts` 仅保留 Codex 使用的通用常量与 helpers；移除 OMP 辅助模型配置加载、路由和提示词。`receipt.ts` 保留共享引用校验器，直接接收来源 SHA-256、正文和错误状态，不再依赖 OMP `ArchiveObject`；OMP 专用 receipt 生成/格式化入口移除。
+- Codex 的本地确定性诊断归档与 receipts 保留，不调用辅助模型，对外行为不变；`observation-pack/observation.ts` 的共享 hash、行计数和字节分页用途也保留。
+- 不修改根 `src/sol-pi`、原版 Pi、OMP core/node_modules 或认证；不删除已有归档、历史报告和结构化证据。没有永久辅助模型路由。
+
+下文是按各节日期保留的来源、适配与验证历史，不是当前功能清单。已删除文件的映射仅说明历史来源；其中旧 EPR/ObservationPack 配置、生命周期、能力、测试数量及 PASS/失败/NOT_RUN 均保持当时语境，不能作为本次移除后的验证结果。
+
+
 ## 基线
 
 - fork：`carter003/SoL-Pi`，读取到的 main：`d7ecfc089944f0d04b80122a0a9a6ca0d786f3d0`。
 - 上游项目：NVIDIA `NVlabs/SoL-Pi`；当前基线为 `219568034fa54ed121ede80961655e33dfb9d0e3`（2026-10-19 同步）。相对 9 月基线，10 项来源映射中 5 项变化；逐项判断见下节，不自动追踪 main。
-- OMP：当前固定 npm 包 `@oh-my-pi/pi-coding-agent@18.22.0`，release tag `v18.22.0` 指向 `3e8cff3b7ce19a805c11a26a6dd1703066435851`。7 个扩展审计文件的 Git blob 与安装包一致（见 `upstream.lock.json` 的 `omp.auditedFiles`）；112 项 Bun 测试、真实加载/关闭、归档检索/恢复烟测通过。此前 18.16.0（`650f3a108229ee11bf68ba3377f4e8c3391cd424`）的 103 项测试记录保留为历史证据。各项通过/阻塞范围以 `docs/validation-report.md` 和 `docs/optimization-2026-11-17.md` 为准，不泛称模型 E2E 兼容；旧版本记录保留为历史证据。
+- OMP：当前固定 npm 包 `@oh-my-pi/pi-coding-agent@18.22.0`，release tag `v18.22.0` 指向 `3e8cff3b7ce19a805c11a26a6dd1703066435851`。历史记录中，7 个扩展审计文件的 Git blob 与安装包一致（见 `upstream.lock.json` 的 `omp.auditedFiles`）；112 项 Bun 测试、真实加载/关闭、归档检索/恢复烟测通过。此前 18.16.0（`650f3a108229ee11bf68ba3377f4e8c3391cd424`）的 103 项测试记录保留为历史证据。各项通过/阻塞范围以 `docs/validation-report.md` 和 `docs/optimization-2026-11-17.md` 为准，不泛称模型 E2E 兼容；这些都不是 2026-12-04 EPR 移除后的新验证。
 - 用户任务原文：`docs/implementation-plan-mvp.md`，按上传文件原样保留。
 
 初次交付历史：当时未克隆完整仓库，本地容器 GitHub DNS 解析失败，GitHub 连接和远端 Actions 可用；通过固定源文件新增 `sol-omp/`，未改变根 SoL-Pi。后续按明确的上游同步任务更新根扩展，当前根运行源码与所选 NVIDIA 提交逐文件一致。
@@ -35,16 +49,16 @@ OMP 固定宿主升级后旧锁仍保留有漏洞的可选依赖，审计失败�
 - 验证：`bun run typecheck` PASS；`bun test` 103 PASS / 0 FAIL；`bun run smoke` PASS（OMP 18.16.0 / Bun 1.4.4 真实开/关加载、归档检索、28,024 字节精确逐字节回读与 EOF 正常退出）。
 
 
-## 源码映射
+## 历史源码映射（已删除项不代表当前文件）
 
 | 上游路径（相对 src/sol-pi） | 本地路径 | 处理 |
 |---|---|---|
 | `extensions/observation-pack/observation.ts` | `src/upstream/sol-pi/observation-pack/observation.ts` | 复制核心实现；原文件 8730 字节，Git blob SHA 经本地计算匹配 `42a08c6b3d5a4640a003c4693dad43873bb305f7` |
-| `extensions/observation-pack/index.ts` | `src/omp/observation-pack.ts` | 按真实 OMP API 改写注册、投影与恢复编排；保留来源版权 |
-| `runtime-paths.ts` | `src/omp/observation-pack.ts` 的 runtimeRoot | 同样使用宿主 session 目录与 id，名称空间由 sol-pi 改为 sol-omp |
+| `extensions/observation-pack/index.ts` | 无（`src/omp/observation-pack.ts` 已于 2026-12-04 删除） | 曾按真实 OMP API 改写注册、投影与恢复编排 |
+| `runtime-paths.ts` | 曾派生至 `src/omp/runtime-root.ts`（2026-12-04 OMP EPR 移除时删除） | 当时同样使用宿主 session 目录与 id，名称空间由 sol-pi 改为 sol-omp |
 | 仓库根 `LICENSE` | `LICENSE` | 原样保留 NVIDIA MIT 许可 |
 
-每项源文件 blob 和本地 SHA-256 见 `upstream.lock.json`。`index.ts` 和 `runtime-paths.ts` 是有记录的派生代码，不宣称字节完全相同。
+各历史源文件 blob 和本地 SHA-256 的分阶段记录见 `upstream.lock.json`。已删除的 `runtime-paths.ts` 派生代码不曾宣称字节完全相同。`observation.ts` 仅保留给 Codex adapter 复用 hash、行计数和字节分页器；OMP 侧不再调用其占位与归档路径。下面"观察算法文件"和"OMP 编排层"两节是 ObservationPack 存续期间的历史记录。
 
 ## 观察算法文件的改动
 
@@ -68,7 +82,7 @@ OMP 固定宿主升级后旧锁仍保留有漏洞的可选依赖，审计失败�
 
 ## 有意不复制的模块
 
-Action Fusion 的受保护命令派发被 OMP 接口阻塞，未复制其 file-queue / then-run 形成不能运行的空实现。Online Context Compact 未移植。Evidence-Preserving Reducer 的新增来源和适配见下节。
+Action Fusion 的受保护命令派发被 OMP 接口阻塞，未复制其 file-queue / then-run 形成不能运行的空实现。Online Context Compact 未移植。Evidence-Preserving Reducer 的历史来源和适配见下方 2026-09-12 节；OMP 实现已于 2026-12-04 删除。
 
 `src/omp/action-fusion.ts` 只有明确报错的开关守卫。原因和固定源码链接见 `docs/action-fusion-blocker.md`。
 
@@ -88,11 +102,11 @@ Action Fusion 的受保护命令派发被 OMP 接口阻塞，未复制其 file-q
 
 复核并更新 `upstream.lock.json` 的当前来源；其中 `src/omp/evidence-preserving-reducer.ts` 的旧 localSha256 已过期，本轮仅修正为现有文件的实际值，未修改该运行文件。原始 fork 基线和历史验证记录保留。根项目检查 158 项、四机制专项 4 项、OMP 检查 93 项及真实加载/退出烟测通过；首次根检查的只读 npm 缓存失败和安全审计范围均见 [本轮报告](docs/upstream-sync-2026-09-26.md)。
 
-## Evidence-Preserving Reducer 适配（2026-09-12）
+## 历史 Evidence-Preserving Reducer 适配（2026-09-12，OMP 实现已删除）
 
 继续使用同一个锁定 commit `d7ecfc089944f0d04b80122a0a9a6ca0d786f3d0`，未移动上游基线；各文件 Git blob 和当前本地 SHA256 写入 `upstream.lock.json`。根目录原版 SoL-Pi、OMP core/node_modules 均未改动，NVIDIA 版权和 MIT 许可保留。
 
-| 上游 EPR 文件 | 本地文件 | 差异 |
+| 上游 EPR 文件 | 当时本地文件 | 当时差异（当前保留范围见页首） |
 |---|---|---|
 | `config.ts` | `src/upstream/sol-pi/evidence-preserving-reducer/config.ts` | 字节不变，复用诊断/敏感正则、hash、阈值、schema、引用和输出上限；适配配置开启时强制显式路由，不暗用上游默认 |
 | `archive.ts` | 同目录 `archive.ts` | 保留 hash 分片、排他创建及旧对象完整性检查；补齐逐层目录/文件 symlink 拒绝、O_NOFOLLOW、权限、fsync、原始字节和 UTF-8 校验；删除无意义 archiveRoot 包装 |
@@ -114,7 +128,7 @@ Action Fusion 的受保护命令派发被 OMP 接口阻塞，未复制其 file-q
 
 单元测试、真实模型、故障注入与首次失败严格分层见验证报告。无效引用最终用“真实模型返回后、校验前”边界注入验证；临时注入入口/探针已移除，不向永久运行源码留下假模型或测试路由。三个 high 依赖告警仍未修复。
 
-## EPR 生命周期补修（经用户授权）
+## 历史 EPR 生命周期补修（2026-09-12，经用户授权）
 
 整个 settle 队列增加 min(25000ms, 配置超时) 的共享预算，给 OMP 18.1.18/18.1.19（审计面一致）默认 30 秒 handler 留 5 秒取消清理余量；预算覆盖归档与全部候选，父取消转发并等待辅助工作结束，预算耗尽/迟到 receipt 原文回退且不重试。与原版/初版每请求 90 秒不同；配置字段仍兼容且用户配置未改。真实 runner 的三候选探针在 25.032 秒返回、无活动辅助工作或宿主超时告警；模型未调用。非协作取消、卡死 I/O 不作硬截止保证。详细前后证据见 docs/epr-root-cause-analysis-2026-09-12.md 第12节。
 
@@ -155,3 +169,17 @@ OMP 固定到 `18.22.0`（`3e8cff3b7ce19a805c11a26a6dd1703066435851`），Pi 开
 - `src/omp/action-fusion.ts` 的拒绝文案由 18.16.0 更正为 18.22.0；本文件基线段落同步更正。19.2.1 的 `invokeTool` 仍为同名委托，Action Fusion 保持 BLOCKED。
 
 验证与当前 hash 见 `upstream.lock.json` 的 `review20261127`。
+
+## 2026-12-04 移除 OMP ObservationPack（同日 EPR 移除前的记录）
+
+依据 238 个真实会话（1361 个占位）的统计：43% 的占位被召回，21% 之后模型重跑了原工具；扣除召回、重跑和 572 次额外召回请求后净 prompt token 仅减少约 8.4%，在 77–100% 的缓存命中率下约合 $5 / 14 天，期间无 compaction。详见 README 的"ObservationPack 移除"一节。
+
+- 删除 `src/omp/observation-pack.ts`、`src/omp/observation-search.ts`、`scripts/benchmark-observations.ts`、`tests/observation-pack.test.ts`、`tests/observation-search.test.ts`、`tests/fixtures/model-observation.ts` 和 `benchmark:observations` 脚本。
+- `runtimeRoot` 移到 `src/omp/runtime-root.ts`，语义不变。
+- 原先由 ObservationPack 的 Context hook 一并投影的 EPR receipt，改由 `registerEvidencePreservingReducer` 自己注册 Context hook；`project()` 只返回消息数组，无 receipt 时返回原数组、hook 不改 Context。去掉只服务于两层投影协调的 `retained` 集合。
+- `observationPack` 从配置中移除，旧配置含该键时报 unsupported key。加载信息改为 `evidencePreservingReducer=<bool>`。
+- smoke 改为开/关 Reducer，探针断言扩展不注册任何工具，并检查加载信息；不再做归档检索与逐字节回读。
+- 共享分页器的 UTF-8 对齐测试移到 `tests/codex-adapter.test.ts`，`runtimeRoot` 与 artifact 恢复测试移到 `tests/reducer.test.ts`。
+- 已有 `observation-pack/` 归档不删除。
+
+该阶段的验证与文件 hash 见 `upstream.lock.json` 的 `observationPackRemoval20261204`；不代表随后 OMP EPR 移除后的文件状态或验证。

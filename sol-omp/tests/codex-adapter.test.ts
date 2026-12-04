@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, readdir, stat } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CODEX_EPR_RECEIPT_PREFIX } from "../src/codex/evidence-reducer.ts";
@@ -17,6 +17,7 @@ import {
   isCompressibleDiagnosticCommand,
   isRecallCommand,
 } from "../src/codex/post-tool-use.ts";
+import { readRecallChunk } from "../src/upstream/sol-pi/observation-pack/observation.ts";
 import { temporary } from "./helpers.ts";
 
 function input(output: unknown, command = "npm test") {
@@ -159,4 +160,43 @@ test("source-like exitCode text never becomes process status", async t => {
   assert.match(result.reason, /status=unknown/);
   assert.match(result.reason, /status_source=unavailable/);
   assert.match(result.reason, /exit_code=unknown/);
+});
+
+test("low-level recall aligns every byte of ASCII, two-, three- and four-byte characters", async t => {
+  const file = join(await temporary(t), "utf8.txt");
+  const text = "é中🙂\nA🙂中文é";
+  await writeFile(file, text);
+  let boundary = 0;
+  for (const character of text) {
+    for (let inner = 0; inner < Buffer.byteLength(character); inner++) {
+      let requested = boundary + inner; let recovered = "";
+      for (let page = 0; page < 30; page++) {
+        const chunk = await readRecallChunk(file, requested, { maxBytes: 4, maxLines: 1 });
+        assert.equal(chunk.offset, page === 0 ? boundary : requested);
+        assert.ok(chunk.bytes <= 4);
+        assert.ok(chunk.nextOffset > requested);
+        assert.equal(chunk.nextOffset, chunk.offset + chunk.bytes);
+        recovered += chunk.text;
+        if (chunk.eof) break;
+        requested = chunk.nextOffset;
+      }
+      assert.equal(recovered, Buffer.from(text).subarray(boundary).toString("utf8"));
+    }
+    boundary += Buffer.byteLength(character);
+  }
+  const eof = await readRecallChunk(file, boundary, { maxBytes: 4, maxLines: 1 });
+  assert.equal(eof.offset, boundary); assert.equal(eof.text, ""); assert.equal(eof.eof, true);
+  await writeFile(file, "");
+  const empty = await readRecallChunk(file, 0, { maxBytes: 4, maxLines: 1 });
+  assert.equal(empty.offset, 0); assert.equal(empty.nextOffset, 0); assert.equal(empty.eof, true);
+});
+
+ test("low-level pager validates its limits and handles line boundaries", async t => {
+  const directory = await temporary(t); const file = join(directory, "page.txt");
+  await writeFile(file, "中\n文\n🙂\n");
+  const result = await readRecallChunk(file, 0, { maxBytes: 100, maxLines: 1 });
+  assert.equal(result.text, "中\n"); assert.equal(result.nextOffset, 4);
+  for (const limits of [{ maxBytes: 3, maxLines: 1 }, { maxBytes: 100, maxLines: 0 }]) {
+    await assert.rejects(readRecallChunk(file, 0, limits), /limits/);
+  }
 });

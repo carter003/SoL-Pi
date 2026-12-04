@@ -6,11 +6,10 @@ import { DEFAULT_CONFIG, loadConfig, parseConfig } from "../src/config.ts";
 import { requireSupportedFeatures } from "../src/omp/action-fusion.ts";
 import { temporary } from "./helpers.ts";
 
- test("configuration defaults every absent feature to false and freezes the result", () => {
+ test("configuration contains only version and Action Fusion, with a frozen disabled default", () => {
+  assert.deepEqual(DEFAULT_CONFIG, { version: 1, actionFusion: false });
   assert.deepEqual(parseConfig('{"version":1}'), DEFAULT_CONFIG);
-  assert.deepEqual(parseConfig('{"version":1,"observationPack":true}'), {
-    ...DEFAULT_CONFIG, observationPack: true,
-  });
+  assert.deepEqual(parseConfig('{"version":1,"actionFusion":false}'), DEFAULT_CONFIG);
   assert.equal(Object.isFrozen(DEFAULT_CONFIG), true);
   assert.equal(Object.isFrozen(parseConfig('{"version":1}')), true);
 });
@@ -18,9 +17,8 @@ import { temporary } from "./helpers.ts";
  test("configuration rejects malformed JSON, wrong version, unknown keys and non-booleans", () => {
   const invalid = ["", "{", "null", "[]", "1", '"value"', "{}", '{"version":2}',
     '{"version":"1"}', '{"version":1,"onlineContextCompact":true}',
-    '{"version":1,"evidencePreservingReducer":true}', '{"version":1,"observationPack":null}',
-    '{"version":1,"actionFusion":0}', '{"version":1,"observationPack":"true"}',
-    '{"version":1,"__proto__":{}}'];
+    '{"version":1,"actionFusion":0}', '{"version":1,"actionFusion":null}',
+    '{"version":1,"actionFusion":"true"}', '{"version":1,"__proto__":{}}'];
   for (const text of invalid) assert.throws(() => parseConfig(text), Error, text);
 });
 
@@ -32,15 +30,13 @@ import { temporary } from "./helpers.ts";
   }
 });
 
-test("reducer route identifiers normalize surrounding whitespace and reject blank routes", () => {
-  const route = { version: 1, evidencePreservingReducer: true,
-    evidencePreservingReducerProvider: "\t test-provider \u00a0",
-    evidencePreservingReducerModel: "\n test-model \u3000" };
-  const parsed = parseConfig(JSON.stringify(route));
-  assert.equal(parsed.evidencePreservingReducerProvider, "test-provider");
-  assert.equal(parsed.evidencePreservingReducerModel, "test-model");
-  for (const key of ["evidencePreservingReducerProvider", "evidencePreservingReducerModel"]) {
-    assert.throws(() => parseConfig(JSON.stringify({ ...route, [key]: " \t\n\u00a0\u3000" })), /non-empty/);
+test("removed reducer and ObservationPack settings are unsupported even when disabled", () => {
+  for (const key of ["observationPack", "evidencePreservingReducer", "evidencePreservingReducerProvider",
+    "evidencePreservingReducerModel", "evidencePreservingReducerTimeoutMs",
+    "evidencePreservingReducerMinBytes", "evidencePreservingReducerMinReductionRatio"]) {
+    for (const value of [false, true, null, "", 0]) {
+      assert.throws(() => parseConfig(JSON.stringify({ version: 1, [key]: value })), /unsupported key/);
+    }
   }
 });
 
@@ -49,7 +45,6 @@ test("reducer route identifiers normalize surrounding whitespace and reject blan
   const result = await loadConfig(directory);
   assert.deepEqual(result.config, DEFAULT_CONFIG);
   assert.equal(result.path, join(directory, "sol-omp.json"));
-  assert.deepEqual(result.config, DEFAULT_CONFIG);
   assert.deepEqual(await readdir(directory), []);
 });
 
@@ -59,9 +54,9 @@ test("reducer route identifiers normalize surrounding whitespace and reject blan
   await mkdir(agent, { recursive: true });
   await writeFile(join(directory, "sol-omp.json"), '{"version":1,"actionFusion":true}');
   assert.deepEqual((await loadConfig(agent)).config, DEFAULT_CONFIG);
-  const text = '{"version":1,"observationPack":true}';
+  const text = '{"version":1,"actionFusion":true}';
   await writeFile(join(agent, "sol-omp.json"), text);
-  assert.equal((await loadConfig(agent)).config.observationPack, true);
+  assert.deepEqual((await loadConfig(agent)).config, { version: 1, actionFusion: true });
   assert.equal(await readFile(join(agent, "sol-omp.json"), "utf8"), text);
 });
 
@@ -72,7 +67,7 @@ test("reducer route identifiers normalize surrounding whitespace and reject blan
  test("existing malformed or unreadable config is not treated as absent", async t => {
   const directory = await temporary(t);
   const file = join(directory, "sol-omp.json");
-  await writeFile(file, '{"version":1,"observationPack":"yes"}');
+  await writeFile(file, '{"version":1,"actionFusion":"yes"}');
   await assert.rejects(loadConfig(directory), /boolean/);
   const second = await temporary(t);
   await mkdir(join(second, "sol-omp.json"));
@@ -82,19 +77,4 @@ test("reducer route identifiers normalize surrounding whitespace and reject blan
  test("Action Fusion is an explicit blocked feature, not a silently ignored switch", () => {
   requireSupportedFeatures(DEFAULT_CONFIG);
   assert.throws(() => requireSupportedFeatures(parseConfig('{"version":1,"actionFusion":true}')), /same native tool/);
-});
-
-test("reducer admission and receipt reduction limits are explicit and strictly validated", () => {
-  assert.equal(DEFAULT_CONFIG.evidencePreservingReducerMinBytes, 32768);
-  assert.equal(DEFAULT_CONFIG.evidencePreservingReducerMinReductionRatio, 0.5);
-  const parsed = parseConfig(JSON.stringify({ version: 1, evidencePreservingReducerMinBytes: 4096,
-    evidencePreservingReducerMinReductionRatio: 0 }));
-  assert.equal(parsed.evidencePreservingReducerMinBytes, 4096);
-  assert.equal(parsed.evidencePreservingReducerMinReductionRatio, 0);
-  for (const value of [null, false, "32768", 4095, 4096.5, 2400001]) {
-    assert.throws(() => parseConfig(JSON.stringify({ version: 1, evidencePreservingReducerMinBytes: value })), /MinBytes/);
-  }
-  for (const value of [null, false, "0.5", -0.1, 1, 2]) {
-    assert.throws(() => parseConfig(JSON.stringify({ version: 1, evidencePreservingReducerMinReductionRatio: value })), /MinReductionRatio/);
-  }
 });

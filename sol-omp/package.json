@@ -3,7 +3,7 @@
   "version": "0.1.0-dev.0",
   "private": true,
   "type": "module",
-  "description": "Evidence-Preserving Reducer and ObservationPack adapter for OMP 18.22.0",
+  "description": "OMP usage telemetry and local Codex diagnostic receipts",
   "license": "MIT",
   "bin": {
     "sol": "./src/codex/cli.ts"
@@ -22,16 +22,13 @@
     "test": "bun test",
     "smoke": "bun scripts/smoke.ts",
     "smoke:codex-process": "bun scripts/smoke-codex-process.ts",
-    "benchmark:observations": "bun scripts/benchmark-observations.ts",
     "sol": "bun src/codex/cli.ts"
   },
   "peerDependencies": {
-    "@oh-my-pi/pi-coding-agent": "18.22.0",
-    "@oh-my-pi/pi-ai": "18.22.0"
+    "@oh-my-pi/pi-coding-agent": "18.22.0"
   },
   "devDependencies": {
     "@oh-my-pi/pi-coding-agent": "18.22.0",
-    "@oh-my-pi/pi-ai": "18.22.0",
     "@types/bun": "1.4.4",
     "typescript": "5.8.3"
   },

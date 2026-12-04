@@ -13,9 +13,7 @@ const EXPECTED_OMP: string = manifest.devDependencies["@oh-my-pi/pi-coding-agent
 const EXPECTED_BUN: string = manifest.packageManager.replace(/^bun@/, "");
 assert.match(EXPECTED_OMP, /^\d+\.\d+\.\d+$/);
 assert.match(EXPECTED_BUN, /^\d+\.\d+\.\d+$/);
-assert.equal(manifest.devDependencies["@oh-my-pi/pi-ai"], EXPECTED_OMP);
 assert.equal(manifest.peerDependencies["@oh-my-pi/pi-coding-agent"], EXPECTED_OMP);
-assert.equal(manifest.peerDependencies["@oh-my-pi/pi-ai"], EXPECTED_OMP);
 class Blocked extends Error {}
 
 async function runCli(cli: string, args: string[], cwd: string, env: NodeJS.ProcessEnv) {
@@ -35,9 +33,8 @@ async function runCli(cli: string, args: string[], cwd: string, env: NodeJS.Proc
     const timer = setTimeout(() => { timedOut = true; terminate(); }, 30_000);
     const capture = (stream: "stdout" | "stderr", chunk: Buffer) => {
       if (stream === "stdout") stdout += chunk.toString("utf8"); else stderr += chunk.toString("utf8");
-      // OMP checks deferred shutdown after a command or on client EOF. Once the
-      // real session probe has reported, close RPC stdin through the normal client path.
-      if (!inputClosed && /(?:^|\n)SOL_OMP_SMOKE_PROBE=[^\n]*\n/u.test(stderr)) {
+      // Close the real RPC client normally once startup has been observed.
+      if (!inputClosed && /(?:^|\n)SOL_OMP_SMOKE_READY\r?\n/u.test(stderr)) {
         inputClosed = true;
         child.stdin.end();
       }
@@ -74,20 +71,20 @@ async function main(): Promise<void> {
   assert.ok(!relativeCli.startsWith("..") && !isAbsolute(relativeCli), "OMP CLI must belong to its local package");
   const testRoot = await mkdtemp(join(tmpdir(), "sol-omp-real-host-"));
   try {
-    for (const enabled of [false, true]) {
-      const scope = join(testRoot, enabled ? "enabled" : "disabled");
+    for (const mode of ["package", "observed-entry"] as const) {
+      const scope = join(testRoot, mode);
       const agent = join(scope, "agent"); const project = join(scope, "project");
       const home = join(scope, "home"); const sessions = join(scope, "sessions");
       for (const directory of [agent, project, home, sessions]) await mkdir(directory, { recursive: true });
-      await writeFile(join(agent, "sol-omp.json"), JSON.stringify({ version: 1, observationPack: enabled, actionFusion: false }));
-      const entry = join(root, "src", "index.ts");
+      const config = JSON.stringify({ version: 1, actionFusion: false });
+      if (mode === "observed-entry") await writeFile(join(agent, "sol-omp.json"), config);
       // A whitelist, NOT {...process.env}: never inherit model keys or real OMP settings.
       const env: NodeJS.ProcessEnv = {
         PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, TMPDIR: scope, LANG: "C.UTF-8", TERM: "dumb",
         PI_CODING_AGENT_DIR: agent, PI_CODING_AGENT_SESSION_DIR: sessions,
         OMP_PROFILE: "", PI_PROFILE: "", XDG_CONFIG_HOME: join(home, "config"),
         XDG_DATA_HOME: join(home, "data"), XDG_STATE_HOME: join(home, "state"), XDG_CACHE_HOME: join(home, "cache"),
-        SOL_OMP_SMOKE_ENTRY: entry,
+        SOL_OMP_SMOKE_LOAD_ENTRY: mode === "observed-entry" ? "1" : "0",
       };
       const version = await runCli(cli, ["--version"], project, env);
       assert.equal(version.code, 0, version.stderr);
@@ -95,7 +92,8 @@ async function main(): Promise<void> {
       // Explicit catalog selection avoids the credential-filtered automatic default.
       // No prompt is sent, no credentials are injected, and this does not test model inference.
       const args = ["--model", "openai/gpt-5", "--mode", "rpc", "--no-extensions", "--no-skills", "--no-rules", "--no-lsp", "--no-pty",
-        "--session-dir", sessions, "--extension", enabled ? entry : root,
+        "--session-dir", sessions,
+        ...(mode === "package" ? ["--extension", root] : []),
         "--extension", join(root, "tests", "fixtures", "smoke-probe.ts")];
       const result = await runCli(cli, args, project, env);
       assert.equal(result.code, 0, result.stderr);
@@ -103,7 +101,15 @@ async function main(): Promise<void> {
       assert.ok(evidence, `Missing real host probe result\n${result.stderr}`);
       const probe = JSON.parse(evidence.slice("SOL_OMP_SMOKE_PROBE=".length));
       assert.equal(probe.status, "PASS", JSON.stringify(probe));
-      console.log(JSON.stringify({ status: "PASS", check: "OMP_LOAD", observationPack: enabled,
+      assert.equal(probe.hostVersion, EXPECTED_OMP);
+      assert.equal(probe.requests, 0);
+      assert.equal(probe.assistantMessages, 0);
+      // RPC forwards session_start notify as a UI frame on stdout; headless mode writes stderr.
+      const loaded = `[sol-omp] loaded actionFusion=false config=${join(agent, "sol-omp.json")}`;
+      assert.ok((result.stdout + result.stderr).includes(loaded), `sol-omp did not report loading\n${result.stdout.slice(-4000)}`);
+      if (mode === "observed-entry") assert.equal(await readFile(join(agent, "sol-omp.json"), "utf8"), config);
+      else await assert.rejects(readFile(join(agent, "sol-omp.json")), { code: "ENOENT" });
+      console.log(JSON.stringify({ status: "PASS", check: "OMP_LOAD", mode,
         bun: process.versions.bun, omp: host.version, probe }));
     }
     console.log("SMOKE=PASS (real OMP loading/shutdown only; not MODEL_E2E)");

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "recordedAt": "2026-11-17",
+  "recordedAt": "2026-12-04",
   "kind": "source-provenance-and-candidate-environment; NOT a dependency resolution lock",
   "fork": {
     "repository": "carter003/SoL-Pi",
@@ -26,16 +26,16 @@
       {
         "sourcePath": "src/sol-pi/extensions/observation-pack/index.ts",
         "sourceGitBlobSha": "289ebc9d88626600e0a53fdbbf01df43a5d9ec79",
-        "localPath": "src/omp/observation-pack.ts",
-        "localSha256": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
-        "mode": "derived-OMP-registration-and-projection"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former derived OMP registration and projection"
       },
       {
         "sourcePath": "src/sol-pi/runtime-paths.ts",
         "sourceGitBlobSha": "ca8bef24b2776d634745fce05507d26504024803",
-        "localPath": "src/omp/observation-pack.ts",
-        "localSha256": "4772c8fa05e09f727685e50158d54aac0bd0110f6b2b2e791f875d342f4b37a3",
-        "mode": "derived-runtimeRoot-function"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former OMP EPR session archive root"
       },
       {
         "sourcePath": "LICENSE",
@@ -48,43 +48,43 @@
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/config.ts",
         "sourceGitBlobSha": "fc788fd623787f42bca3babae5bac93041284ad0",
         "localPath": "src/upstream/sol-pi/evidence-preserving-reducer/config.ts",
-        "localSha256": "87aae519d4d1170df9d3635c2441f701127cf82a110cc922a7940eb7c105038a",
-        "mode": "unchanged"
+        "localSha256": "19c2a6fa74551fc604a5675bbebc85dc3d14c3c76fd1526dedc93e4ebf29f09f",
+        "mode": "derived-shared-Codex-receipt-helpers; OMP routes and reducer configuration removed"
       },
       {
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/archive.ts",
         "sourceGitBlobSha": "d05e2a7506da5a8837d4209a20f985eca0f14094",
-        "localPath": "src/upstream/sol-pi/evidence-preserving-reducer/archive.ts",
-        "localSha256": "a7d9eaaa32a60e5858680fbcabe4bf6688bec34b6880418cab9b8a8af122e888",
-        "mode": "copied-with-documented-OMP-adaptations"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former OMP EPR archive writer"
       },
       {
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/receipt.ts",
         "sourceGitBlobSha": "c30efe649f0e25db27d3b232a791f304d93e0f11",
         "localPath": "src/upstream/sol-pi/evidence-preserving-reducer/receipt.ts",
-        "localSha256": "cfd6fbfe455eb48e704829836d7ae75047c4380a323e7d33d2d14a8fd3ac2405",
-        "mode": "copied-with-documented-OMP-adaptations"
+        "localSha256": "1e9d4e731263b0d500249f8c86484f7a94705045f99a4cb52a775d84a4a2e226",
+        "mode": "derived-Codex-exact-quote-validator; OMP prompt and receipt rendering removed"
       },
       {
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/candidate.ts",
         "sourceGitBlobSha": "18564d34ab7297cb7a5972d5b79389b881c8b682",
-        "localPath": "src/upstream/sol-pi/evidence-preserving-reducer/candidate.ts",
-        "localSha256": "958f6c4c5ab0bab1df7b5f8154160446f38314618e0191ca4ed6c20b8b043b07",
-        "mode": "copied-with-documented-OMP-adaptations"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former OMP EPR candidate selection"
       },
       {
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/provider.ts",
         "sourceGitBlobSha": "630188b161d59b94d4ee0dff030a38480acff6b0",
-        "localPath": "src/omp/reducer-provider.ts",
-        "localSha256": "ef3bd62a54d8d3b34d9f447b456fc03f7bcc8fb384cc673725832b34aba4855c",
-        "mode": "derived-OMP-public-API-adapter"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former OMP auxiliary model provider"
       },
       {
         "sourcePath": "src/sol-pi/extensions/evidence-preserving-reducer/index.ts",
         "sourceGitBlobSha": "497ba9c2cc1716a9915a0eff239ffb1be6a2b2c8",
-        "localPath": "src/omp/evidence-preserving-reducer.ts",
-        "localSha256": "9bb63b312a52db4c563e3288631051f8776aee17090de7e33c9e89ffef6fc718",
-        "mode": "derived-OMP-public-API-adapter"
+        "localPath": null,
+        "localSha256": null,
+        "mode": "removed-2026-12-04; former OMP EPR event and Context adaptation"
       }
     ],
     "originalObservationVerification": {
@@ -108,7 +108,7 @@
       "18.16.0",
       "18.22.0"
     ],
-    "loadStatus": "PASS",
+    "loadStatus": "HISTORICAL PASS; current removal scope is recorded in eprRemoval20261204",
     "auditedFiles": [
       {
         "path": "packages/coding-agent/src/extensibility/extensions/types.ts",
@@ -139,7 +139,7 @@
         "gitBlobSha": "489e43d6bf93a49f68b30ad3210dca6b86f6baeb"
       }
     ],
-    "verificationScope": "112 Bun unit tests, semantic typecheck, real CLI loading/shutdown with packing disabled/enabled, real-session archive search and exact 28024-byte recall; not model E2E"
+    "verificationScope": "Historical pre-removal verification: 112 Bun tests, typecheck, loading/shutdown and archive recall; not current EPR-removal results or model E2E"
   },
   "bun": {
     "candidateVersion": "1.4.4",
@@ -211,6 +211,7 @@
   },
   "evidencePreservingReducer": {
     "recordedAt": "2026-09-12",
+    "status": "removed-from-OMP-2026-12-04; all following route, implementation and validation fields are historical",
     "sourceBaselineUnchanged": true,
     "route": {
       "provider": "opencode-go",
@@ -574,5 +575,66 @@
       "src/omp/observation-pack.ts": "547721fb526611b6c79f117d95ec14b943b710bf8030c5efc8c1bf1678616bed",
       "src/omp/action-fusion.ts": "48b591f04e46675853e05e101afa28091b219c41dc378d4e6eecbfbb3af79026"
     }
+  },
+  "observationPackRemoval20261204": {
+    "recordedAt": "2026-12-04",
+    "startingCommit": "91cbdfed35dec3c124327451a79fe053f3ed4fea",
+    "reason": "238 real sessions / 1361 placeholders: 43% recalled, 21% followed by re-running the source tool; net prompt-token reduction about 8.4% (about $5 per 14 days at 77-100% cache hit); no compaction observed",
+    "changes": [
+      "removed OMP ObservationPack Context projection, obs_recall and obs_search tools, observation-search.ts, benchmark:observations, model-observation fixture and their tests",
+      "observationPack config key removed; old configs containing it fail with unsupported key",
+      "runtimeRoot moved to src/omp/runtime-root.ts unchanged",
+      "EPR registers its own Context hook for receipt projection; project() returns the message array and the retained set is removed",
+      "smoke toggles the reducer and asserts sol-omp registers no tools; archive recall smoke removed",
+      "existing observation-pack archives are kept on disk"
+    ],
+    "checks": {
+      "ompTypecheck": "PASS",
+      "ompTests": "PASS: 78 tests, 0 fail",
+      "ompSmoke": "PASS: OMP 18.22.0 / Bun 1.4.4, reducer disabled and enabled; loading/shutdown only",
+      "modelE2E": "NOT_RUN"
+    },
+    "runtimeSha256": {
+      "src/index.ts": "1ea09e3691fc92cf4691d6c7dff05aab8f5531f125c03328663463cd44b0cd84",
+      "src/config.ts": "227afbd639b469b3ddccec05b60235ee6294acf5b4a0fcf3379d783ff7087fae",
+      "src/omp/runtime-root.ts": "46d1ee14cae8c38cfb57d207f7bd89be5bd5cd943016cd2ba25cf771cc185aca",
+      "src/omp/evidence-preserving-reducer.ts": "f834dc7abd3f2f8f084665a7df734e5c345771f522f4ac8b1f5cb4a93194d25a",
+      "src/omp/artifact-source.ts": "fd4106b0bbec90c6c29c0e50d5559b8a660077811dd166d0d5afbf2cf3807f37"
+    }
+  },
+  "eprRemoval20261204": {
+    "recordedAt": "2026-12-04",
+    "scope": "OMP adapter only; original SoL-Pi, host core and local deterministic Codex receipt behavior retained",
+    "reason": "explicit user removal after separate task-quality evaluation",
+    "removedOmpFiles": [
+      "src/omp/evidence-preserving-reducer.ts",
+      "src/omp/reducer-provider.ts",
+      "src/omp/artifact-source.ts",
+      "src/omp/runtime-root.ts",
+      "src/upstream/sol-pi/evidence-preserving-reducer/archive.ts",
+      "src/upstream/sol-pi/evidence-preserving-reducer/candidate.ts",
+      "tests/reducer.test.ts"
+    ],
+    "removedConfigKeys": [
+      "evidencePreservingReducer",
+      "evidencePreservingReducerProvider",
+      "evidencePreservingReducerModel",
+      "evidencePreservingReducerTimeoutMs",
+      "evidencePreservingReducerMinBytes",
+      "evidencePreservingReducerMinReductionRatio"
+    ],
+    "remainingRuntime": "main-only SOL_OMP_USAGE schema sol-omp-usage/2; no Context projection, tool-result interception or auxiliary model requests",
+    "codex": "shared source-hash and exact-quote validator retained; takes source SHA-256 directly and has no model/provider dependency",
+    "existingArchivesAndHistoricalEvidence": "retained without migration or deletion",
+    "runtimeSha256": {
+      "src/index.ts": "c0702859e8acaf9bb2465438410a01944d1e4481ef66ebd4f1ea5a21e8ffccf2",
+      "src/config.ts": "19dabec54e1593e9404e06b179fb50e50decb162c48520ca6c98b552b91c1d31",
+      "src/omp/usage.ts": "55e61116e847c5cff6b62a890ec36b45a4dde6f96e8138f71616f83aac431235",
+      "src/codex/evidence-reducer.ts": "3592bd465cf938565e198192b04afc18c0f921cffd536b0044b0591809e979ac",
+      "src/upstream/sol-pi/evidence-preserving-reducer/config.ts": "19c2a6fa74551fc604a5675bbebc85dc3d14c3c76fd1526dedc93e4ebf29f09f",
+      "src/upstream/sol-pi/evidence-preserving-reducer/receipt.ts": "1e9d4e731263b0d500249f8c86484f7a94705045f99a4cb52a775d84a4a2e226"
+    },
+    "manifestSha256": "ecc21ac8cae05e52e2988309885f074bb4f6357a311bc04b7b95beb6a4b2fdee",
+    "dependencyLockSha256": "a161f905e74b14f9399fffef33f5f547684a57170370f8d2b0cf927078c3aa16"
   }
 }

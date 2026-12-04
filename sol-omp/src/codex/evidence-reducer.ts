@@ -1,4 +1,3 @@
-import type { ArchiveObject } from "../upstream/sol-pi/evidence-preserving-reducer/archive.ts";
 import { REDUCER_RECEIPT_SCHEMA, sha256 } from "../upstream/sol-pi/evidence-preserving-reducer/config.ts";
 import {
   type EvidenceKind,
@@ -99,7 +98,7 @@ function renderReceipt(meta: CodexObservationMeta, validated: ValidatedReceipt, 
   return lines.join("\n");
 }
 
-/** Local deterministic EPR: exact quotes are passed through the same SoL receipt validator used by OMP. */
+/** Local deterministic quote selection using shared SoL receipt validation; no model requests. */
 export function reduceCodexObservation(meta: CodexObservationMeta, body: string): CodexEvidenceReduction {
   // Tool output is untrusted content. Strings such as `process.exitCode = 1`
   // in source or logs are evidence, never authoritative process metadata.
@@ -116,21 +115,14 @@ export function reduceCodexObservation(meta: CodexObservationMeta, body: string)
     if (fallback) selected.unshift({ kind: "failure", line: body.split("\n").lastIndexOf(fallback) + 1,
       quote: safeQuote(fallback), priority: 0 });
   }
-  const archive: ArchiveObject = {
-    hash: meta.rawSha256,
-    bytes: meta.rawBytes,
-    chars: meta.rawChars,
-    lines: meta.rawLines,
-    path: "raw.txt",
-  };
   const rawReceipt = JSON.stringify({
     schema: REDUCER_RECEIPT_SCHEMA,
-    source_sha256: archive.hash,
+    source_sha256: meta.rawSha256,
     status: isError ? "failure" : "success",
     uncertain: exitCode === null || (exitCode === 0 && hasFailureSignal),
     evidence: selected.slice(0, MAX_ITEMS).map(item => ({ kind: item.kind, quote: item.quote })),
   });
-  const checked = validateReceipt(rawReceipt, archive, body, isError);
+  const checked = validateReceipt(rawReceipt, meta.rawSha256, body, isError);
   if (!checked.ok) throw new Error(`EPR receipt validation failed: ${checked.reason}`);
   const patchedMeta = { ...meta, exitCode, exitCodeAvailable: exitCode !== null };
   return {
